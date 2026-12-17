@@ -63,7 +63,11 @@ Estos ejemplos muestran cómo configurar parámetros opcionales y la estructura 
 #### Ejemplo 1: Parámetros básicos
 
 ```typescript
-import { fetchWeather, HourlyParams, DailyParams } from "@i-giann/open-meteo-wrapper";
+import {
+  fetchWeather,
+  HourlyParams,
+  DailyParams,
+} from "@i-giann/open-meteo-wrapper";
 
 async function getBasicWeather() {
   const weatherData = await fetchWeather({
@@ -100,7 +104,11 @@ Salida esperada:
 #### Ejemplo 2: Parámetros opcionales con enums
 
 ```typescript
-import { fetchWeather, HourlyParams, DailyParams } from "@i-giann/open-meteo-wrapper";
+import {
+  fetchWeather,
+  HourlyParams,
+  DailyParams,
+} from "@i-giann/open-meteo-wrapper";
 
 async function getWeatherWithOptions() {
   const weatherData = await fetchWeather({
