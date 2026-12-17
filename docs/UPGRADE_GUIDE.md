@@ -43,7 +43,11 @@ npm install @i-giann/open-meteo-wrapper@latest
 2. **Actualiza tu código para usar enums**:
 
 ```typescript
-import { fetchWeather, HourlyParams, DailyParams } from "@i-giann/open-meteo-wrapper";
+import {
+  fetchWeather,
+  HourlyParams,
+  DailyParams,
+} from "@i-giann/open-meteo-wrapper";
 
 fetchWeather({
   latitude: 40.7128,
@@ -55,13 +59,13 @@ fetchWeather({
 
 ### Beneficios de actualizar
 
-| Aspecto | v1.0.0 | v1.0.1 |
-|---------|--------|--------|
-| **Enums en runtime** | ❌ No | ✅ Sí |
-| **Type safety** | ⚠️ Parcial | ✅ Completo |
-| **Autocomplete IDE** | ⚠️ Solo tipos | ✅ Completo |
-| **Validación en tiempo compilación** | ❌ No | ✅ Sí |
-| **Errores en runtime** | ❌ Posibles | ✅ Imposibles |
+| Aspecto                              | v1.0.0        | v1.0.1        |
+| ------------------------------------ | ------------- | ------------- |
+| **Enums en runtime**                 | ❌ No         | ✅ Sí         |
+| **Type safety**                      | ⚠️ Parcial    | ✅ Completo   |
+| **Autocomplete IDE**                 | ⚠️ Solo tipos | ✅ Completo   |
+| **Validación en tiempo compilación** | ❌ No         | ✅ Sí         |
+| **Errores en runtime**               | ❌ Posibles   | ✅ Imposibles |
 
 ### Compatibilidad
 
@@ -79,23 +83,23 @@ fetchWeather({
 import { HourlyParams } from "@i-giann/open-meteo-wrapper";
 
 // Todos estos están disponibles como autocomplete:
-HourlyParams.Temperature
-HourlyParams.RelativeHumidity
-HourlyParams.DewPoint
-HourlyParams.ApparentTemperature
-HourlyParams.PrecipitationProbability
-HourlyParams.Precipitation
-HourlyParams.Rain
-HourlyParams.Snowfall
-HourlyParams.SnowDepth
-HourlyParams.WeatherCode
-HourlyParams.PressureMsl
-HourlyParams.CloudCover
-HourlyParams.Visibility
-HourlyParams.WindSpeed
-HourlyParams.WindDirection
-HourlyParams.UvIndex
-HourlyParams.IsDay
+HourlyParams.Temperature;
+HourlyParams.RelativeHumidity;
+HourlyParams.DewPoint;
+HourlyParams.ApparentTemperature;
+HourlyParams.PrecipitationProbability;
+HourlyParams.Precipitation;
+HourlyParams.Rain;
+HourlyParams.Snowfall;
+HourlyParams.SnowDepth;
+HourlyParams.WeatherCode;
+HourlyParams.PressureMsl;
+HourlyParams.CloudCover;
+HourlyParams.Visibility;
+HourlyParams.WindSpeed;
+HourlyParams.WindDirection;
+HourlyParams.UvIndex;
+HourlyParams.IsDay;
 ```
 
 #### `DailyParams`
@@ -103,11 +107,11 @@ HourlyParams.IsDay
 ```typescript
 import { DailyParams } from "@i-giann/open-meteo-wrapper";
 
-DailyParams.TemperatureMax
-DailyParams.TemperatureMin
-DailyParams.Sunrise
-DailyParams.Sunset
-DailyParams.DaylightDuration
+DailyParams.TemperatureMax;
+DailyParams.TemperatureMin;
+DailyParams.Sunrise;
+DailyParams.Sunset;
+DailyParams.DaylightDuration;
 ```
 
 #### `MessageType`
@@ -115,10 +119,10 @@ DailyParams.DaylightDuration
 ```typescript
 import { MessageType } from "@i-giann/open-meteo-wrapper";
 
-MessageType.SUCCESS   // "success"
-MessageType.ERROR     // "error"
-MessageType.WARNING   // "warning"
-MessageType.INFO      // "info"
+MessageType.SUCCESS; // "success"
+MessageType.ERROR; // "error"
+MessageType.WARNING; // "warning"
+MessageType.INFO; // "info"
 ```
 
 #### `ErrorType`
@@ -126,10 +130,10 @@ MessageType.INFO      // "info"
 ```typescript
 import { ErrorType } from "@i-giann/open-meteo-wrapper";
 
-ErrorType.NETWORK_ERROR // "network_error"
-ErrorType.API_ERROR     // "api_error"
-ErrorType.DATA_ERROR    // "data_error"
-ErrorType.UNKNOWN_ERROR // "unknown_error"
+ErrorType.NETWORK_ERROR; // "network_error"
+ErrorType.API_ERROR; // "api_error"
+ErrorType.DATA_ERROR; // "data_error"
+ErrorType.UNKNOWN_ERROR; // "unknown_error"
 ```
 
 ### Ejemplos de migración
@@ -137,7 +141,11 @@ ErrorType.UNKNOWN_ERROR // "unknown_error"
 #### Ejemplo 1: Hook de React
 
 ```typescript
-import { useWeather, HourlyParams, DailyParams } from "@i-giann/open-meteo-wrapper";
+import {
+  useWeather,
+  HourlyParams,
+  DailyParams,
+} from "@i-giann/open-meteo-wrapper";
 
 useEffect(() => {
   fetchWeather({

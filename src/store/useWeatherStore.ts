@@ -13,7 +13,9 @@ import {
 } from "../types/weatherTypes";
 
 // Permite inyectar un fetcher para tests o para cambiar proveedor
-export type WeatherFetcher = (params: FetchWeatherProps) => Promise<StructureWeatherData | FetchError>;
+export type WeatherFetcher = (
+  params: FetchWeatherProps,
+) => Promise<StructureWeatherData | FetchError>;
 // Usa un wrapper para permitir la inyección de un fetcher personalizado (útil para tests o cambios futuros de proveedor)
 let defaultFetcher: WeatherFetcher = (params) => fetchWeather(params);
 
@@ -43,7 +45,7 @@ interface WeatherState {
 
 /**
  * Acciones y selectores del store meteorológico.
- * 
+ *
  * `fetchWeather`: Realiza la consulta meteorológica y actualiza el estado.
  * `isLoading`, `hasError`, `getError`, `clearError`: Métodos para manejar el estado de carga y errores.
  * `setAutoRefresh`, `scheduleAutoRefresh`: Métodos para manejar la actualización automática de datos.

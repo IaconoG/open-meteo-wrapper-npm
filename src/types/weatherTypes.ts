@@ -123,8 +123,7 @@ export interface TimeIntervalFetchWeatherProps extends BaseFetchWeatherProps {
 }
 
 export type FetchWeatherProps =
-  | ForecastLengthFetchWeatherProps
-  | TimeIntervalFetchWeatherProps;
+  ForecastLengthFetchWeatherProps | TimeIntervalFetchWeatherProps;
 
 // Estructura global con datos meteorológicos organizados
 export interface StructureWeatherData {
