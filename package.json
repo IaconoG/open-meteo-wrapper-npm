@@ -83,6 +83,7 @@
     "jest-fixed-jsdom": "^0.0.9",
     "jiti": "^2.6.1",
     "msw": "^2.7.3",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.2.6",
     "tsc-alias": "^1.8.15",
     "typescript": "~5.7.2",
