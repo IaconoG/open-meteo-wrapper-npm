@@ -9,7 +9,7 @@ Use when adding or modifying a parameter supported by the Open-Meteo API: `hourl
 
 ## Golden rule
 
-The public contract comes from `src/index.ts` and `dist/index.d.ts`. Any public API change requires updating code, tests, docs, and `CHANGELOG.md`. Do not edit `dist/` by hand or touch `deprecated/`.
+The public contract comes from `src/index.ts` and `dist/index.d.ts`. Any public API change requires updating code, tests, docs, and `CHANGELOG.md`. Do not edit `dist/` by hand.
 
 ## Workflow
 

@@ -28,7 +28,6 @@
 - Los tests viven en `src/__tests__/` con el nombre `<Sujeto>.<aspecto>.test.ts` (ej. `OpenMeteoAdapter.timezone.test.ts`).
 - Usar fixtures de `src/__tests-utils__/` y msw para mockear HTTP; no hardcodear respuestas grandes dentro del test.
 - No editar `dist/` a mano: se regenera con `npm run build`.
-- `deprecated/` es código legado. No se modifica ni se importa desde `src/`.
 
 ## Rules
 

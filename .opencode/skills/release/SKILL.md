@@ -81,7 +81,7 @@ Review the file list and confirm it only includes what `files` in `package.json`
 - `LICENSE`
 - `README.md`
 
-Reject the dry-run if source code, tests, `docs/`, `deprecated/`, or other unpublished artifacts appear. If a new artifact must be published, add it to `files` first.
+Reject the dry-run if source code, tests, `docs/`, or other unpublished artifacts appear. If a new artifact must be published, add it to `files` first.
 
 ### 7. Commit, tag, and publish (only with confirmation)
 
