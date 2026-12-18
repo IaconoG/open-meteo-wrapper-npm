@@ -171,7 +171,7 @@ export const UNITS = {
   daylight_duration: "h",
   sunshine_duration: "h",
   shortwave_radiation_sum: "MJ/m²",
-  et0_reference_evapotranspiration: "mm",
+  et0_fao_evapotranspiration: "mm",
   uv_index_max: "index",
   uv_index_clear_sky_max: "index",
   uv_index: "index",

@@ -342,7 +342,7 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
       wind_gusts_10m_max,
       wind_direction_10m_dominant,
       shortwave_radiation_sum,
-      et0_reference_evapotranspiration,
+      et0_fao_evapotranspiration,
       uv_index_max,
       uv_index_clear_sky_max,
     } = daily;
@@ -481,10 +481,10 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
         };
       }
 
-      if (et0_reference_evapotranspiration?.[i] !== undefined) {
+      if (et0_fao_evapotranspiration?.[i] !== undefined) {
         dailyData.et0ReferenceEvapotranspiration = {
-          value: et0_reference_evapotranspiration[i],
-          unit: UNITS.et0_reference_evapotranspiration,
+          value: et0_fao_evapotranspiration[i],
+          unit: UNITS.et0_fao_evapotranspiration,
         };
       }
 

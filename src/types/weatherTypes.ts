@@ -72,7 +72,7 @@ export enum DailyParams {
   WindGusts10mMax = "wind_gusts_10m_max",
   WindDirection10mDominant = "wind_direction_10m_dominant",
   ShortwaveRadiationSum = "shortwave_radiation_sum",
-  Et0ReferenceEvapotranspiration = "et0_reference_evapotranspiration",
+  Et0ReferenceEvapotranspiration = "et0_fao_evapotranspiration",
   UvIndexMax = "uv_index_max",
   UvIndexClearSkyMax = "uv_index_clear_sky_max",
 }
