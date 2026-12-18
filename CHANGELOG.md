@@ -4,12 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project follows Semantic Versioning.
 
-## [1.0.1] - 2026-03-29
+## [1.1.1] - 2026-12-18
 
-### Fixed
+### Corregido
 
-- Export enums (HourlyParams, DailyParams, MessageType, ErrorType) as runtime values, not type-only exports.
-- This fixes runtime errors when trying to use enum values in fetchWeather calls.
+- Las fechas se solicitan con `timeformat=unixtime` y se resuelven como instantes absolutos con el `utc_offset_seconds` de la respuesta; las cadenas wall-clock sin offset ya no se interpretan en la zona horaria del runtime. Corrige horas desplazadas, huecos vacíos al inicio del día y `current.time`.
+- Los datos `hourly` se agrupan por día local en una sola pasada O(N), sin llamadas `toLocaleString` por elemento.
+- El auto-refresh calcula la próxima medianoche local a partir de `utcOffsetSeconds`, mantiene un único timer, lo cancela con `setAutoRefresh(false)` y se reprograma después del primer fetch.
+- `DailyParams.Et0ReferenceEvapotranspiration` ahora envía `et0_fao_evapotranspiration` (el valor anterior era rechazado con HTTP 400).
+- Las respuestas de error de la API conservan `reason` en `FetchError.info`; los errores 429, 408, `TypeError` de red y los fallos del adaptador se clasifican de forma consistente, y el timer de timeout siempre se limpia.
+- Los bloques `hourly`/`daily` ausentes ya no lanzan excepciones en el adaptador.
+
+### Añadido
+
+- `StructureWeatherData.utcOffsetSeconds`, `current.interval`, `*_units`, `utc_offset_seconds` y bloques opcionales en los tipos de respuesta crudos de la API.
+
+### Cambiado
+
+- `daily.day`, `sunrise`, `sunset`, `hour.hour` y `current.time` ahora representan los instantes absolutos correctos para la zona horaria solicitada; `daily.day` corresponde a la medianoche local (antes era medianoche UTC para fechas `YYYY-MM-DD`). Los consumidores que comparan estas fechas deben usar los instantes directamente.
 
 ## [1.1.0] - 2026-06-25
 
@@ -23,6 +35,13 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Changed
 
 - Documentation updated to describe both query modes and the expanded parameter set.
+
+## [1.0.1] - 2026-03-29
+
+### Fixed
+
+- Export enums (HourlyParams, DailyParams, MessageType, ErrorType) as runtime values, not type-only exports.
+- This fixes runtime errors when trying to use enum values in fetchWeather calls.
 
 ## [1.0.0] - 2026-03-28
 

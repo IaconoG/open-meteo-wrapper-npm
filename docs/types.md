@@ -117,17 +117,20 @@ meteorológicos.   |
 `StructureWeatherData`: Objeto que contiene los datos meteorológicos de la API Open-Meteo.
 
 <!-- prettier-ignore-start -->
-| Propiedad    | Tipo               | Opcional | Descripción                                                                               |
-| ------------ | ------------------ | -------- | ----------------------------------------------------------------------------------------- |
-| `latitude`   | number             | No       | Latitud de la ubicación.                                                                  |
-| `longitude`  | number             | No       | Longitud de la ubicación.                                                                 |
-| `timezone`   | string             | No       | Zona horaria de la ubicación.                                                             |
-| `current`    | CurrentWeatherData | Sí       | Bloque de datos current devuelto por la API Open-Meteo.                                   |
-| `currentDay` | DailyWeatherData   | No       | Datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) del día actual.              |
-| `pastDay`    | DailyWeatherData[] | No       | Arreglos de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) de días pasados. |
-| `forecast`   | DailyWeatherData[] | No       | Arreglos de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) del pronóstico.  |
+| Propiedad          | Tipo               | Opcional | Descripción                                                                               |
+| ------------------ | ------------------ | -------- | ----------------------------------------------------------------------------------------- |
+| `latitude`         | number             | No       | Latitud de la ubicación.                                                                  |
+| `longitude`        | number             | No       | Longitud de la ubicación.                                                                 |
+| `timezone`         | string             | No       | Zona horaria de la ubicación.                                                             |
+| `utcOffsetSeconds` | number             | Sí       | Offset fijo en segundos usado por la API para agrupar los días locales.                   |
+| `current`          | CurrentWeatherData | Sí       | Bloque de datos current devuelto por la API Open-Meteo.                                   |
+| `currentDay`       | DailyWeatherData   | No       | Datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) del día actual.              |
+| `pastDay`          | DailyWeatherData[] | No       | Arreglos de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) de días pasados. |
+| `forecast`         | DailyWeatherData[] | No       | Arreglos de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) del pronóstico.  |
 <!-- prettier-ignore-end -->
 
+> Nota: Los campos de fecha (`day`, `hour`, `sunrise`, `sunset`, `current.time`) son instantes absolutos (`Date`) coherentes con la `timezone` solicitada; `day` corresponde a la medianoche local.
+>
 > Nota: Ejemplo de `StructureWeatherData` en la sección de
 > [Ejemplo de `StructureWeatherData`](#ejemplo-de-structureweatherdata).
 
@@ -282,13 +285,13 @@ export enum UvRiskLevels {
 
 `FetchError`: Estructura de un error de la API.
 
-| Propiedad   | Tipo        | Opcional | Descripción                           |
-| ----------- | ----------- | -------- | ------------------------------------- |
-| `error`     | string      | No       | Descripción del error.                |
-| `status`    | number      | Sí       | Código de estado HTTP del error.      |
-| `type`      | MessageType | No       | Tipo de mensaje del error.            |
-| `errorType` | ErrorType   | No       | Tipo de error.                        |
-| `info`      | string      | Sí       | Información adicional sobre el error. |
+| Propiedad   | Tipo        | Opcional | Descripción                                                                                             |
+| ----------- | ----------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `error`     | string      | No       | Descripción del error.                                                                                  |
+| `status`    | number      | Sí       | Código de estado HTTP del error.                                                                        |
+| `type`      | MessageType | No       | Tipo de mensaje del error.                                                                              |
+| `errorType` | ErrorType   | No       | Tipo de error.                                                                                          |
+| `info`      | string      | Sí       | Información adicional sobre el error; en errores de la API incluye el `reason` devuelto por Open-Meteo. |
 
 ## Ejemplos
 

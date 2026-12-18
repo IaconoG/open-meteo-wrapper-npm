@@ -73,7 +73,7 @@ fetchWeather: async (params) => {
   set(
     produce((draft) => {
       draft.loading = true;
-      draft.error = ErrorInitialState;
+      draft.error = null;
       draft.fetchParams = params;
     }),
   );
@@ -82,10 +82,10 @@ fetchWeather: async (params) => {
     const result = await fetchWeather(params);
 
     // Verifica si la respuesta contiene un error
-    if ("error" in (result as FetchError)) {
+    if (isFetchError(result)) {
       set(
         produce((draft) => {
-          draft.error = result as FetchError;
+          draft.error = result;
           draft.loading = false;
         }),
       );
@@ -159,37 +159,51 @@ clearError: () =>
 
 #### `setAutoRefresh`
 
-La acción `setAutoRefresh` habilita o deshabilita la actualización automática de los datos meteorológicos. Recibe un valor booleano que indica si la actualización automática debe estar habilitada o deshabilitada. Al activarse, programa una llamada a `scheduleAutoRefresh()`.
+La acción `setAutoRefresh` habilita o deshabilita la actualización automática de los datos meteorológicos. Recibe un valor booleano que indica si la actualización automática debe estar habilitada o deshabilitada. Al activarse, programa una llamada a `scheduleAutoRefresh()`; al desactivarse, cancela el temporizador pendiente.
 
 ```typescript
 setAutoRefresh: (value) => {
   set({ autoRefresh: value });
-  if (value) get().scheduleAutoRefresh();
+  if (value) {
+    get().scheduleAutoRefresh();
+  } else {
+    clearAutoRefreshTimer();
+  }
 },
 ```
 
 #### `scheduleAutoRefresh`
 
-La acción `scheduleAutoRefresh` programa una actualización automática diaria de los datos meteorológicos, calculando el tiempo restante para la próxima medianoche en la zona horaria del usuario. Al cumplirse el intervalo, vuelve a llamar a `fetchWeather` y reprograma la actualización para el siguiente día.
+La acción `scheduleAutoRefresh` programa una actualización automática diaria de los datos meteorológicos para la próxima medianoche local. El tiempo restante se calcula con aritmética de epoch usando `data.utcOffsetSeconds` (offset fijo en segundos de la respuesta de la API) y un fallback a `0` si no está presente. Mantiene un único timer a nivel de módulo: una nueva programación reemplaza al timer anterior y `setAutoRefresh(false)` lo cancela. Al cumplirse el intervalo invalida `lastFetchTime` para forzar un fetch real, llama a `fetchWeather` y reprograma para el siguiente día si el auto-refresh sigue activo.
 
 ```typescript
 scheduleAutoRefresh: () => {
-  const { data, fetchParams } = get();
-  if (!data || !data.timezone || !fetchParams) return;
+  const { data, fetchParams, autoRefresh } = get();
+  if (!autoRefresh || !data || !fetchParams) return;
 
-  const now = new Date().toLocaleString("es-ES", {
-    timeZone: data.timezone,
-  });
-  const currentDate = new Date(now);
+  clearAutoRefreshTimer();
 
-  const midnight = new Date(currentDate);
-  midnight.setHours(24, 0, 0, 0); // Próxima medianoche
-  const timeToMidnight = midnight.getTime() - currentDate.getTime();
+  const offsetSeconds =
+    typeof data.utcOffsetSeconds === "number" &&
+    Number.isFinite(data.utcOffsetSeconds)
+      ? data.utcOffsetSeconds
+      : 0;
+  const delayMs = millisecondsUntilNextLocalMidnight(Date.now(), offsetSeconds);
 
-  setTimeout(async () => {
-    await get().fetchWeather(fetchParams);
-    get().scheduleAutoRefresh(); // Reprogramar para la próxima medianoche
-  }, timeToMidnight);
+  autoRefreshTimer = setTimeout(async () => {
+    autoRefreshTimer = null;
+
+    const current = get();
+    if (!current.autoRefresh || !current.fetchParams) return;
+
+    set({ lastFetchTime: null });
+    await current.fetchWeather(current.fetchParams);
+
+    const pending = get();
+    if (pending.autoRefresh) {
+      pending.scheduleAutoRefresh();
+    }
+  }, delayMs);
 },
 ```
 
