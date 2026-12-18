@@ -15,7 +15,7 @@ Use when adding or modifying tests that need to simulate HTTP against Open-Meteo
 - Tests live in `src/__tests__/` named `<Subject>.<aspect>.test.ts` (e.g., `OpenMeteoClient.timeout.test.ts`, `OpenMeteoAdapter.current.test.ts`).
 - Fixtures live in `src/__tests-utils__/`. `fullHourlyResponse.ts` provides a base `WeatherData`; extend it with spreads or add specific fixtures there.
 - `AGENTS.md` rule: use fixtures from `src/__tests-utils__/` and msw to mock HTTP; do not hardcode large responses inside a test.
-- Do not import anything from `deprecated/`. Do not edit `dist/`.
+- Do not edit `dist/`.
 
 ## msw v2 pattern
 

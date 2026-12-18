@@ -12,7 +12,7 @@ Route the task to the matching skill instead of duplicating its workflow:
 
 Rules:
 
-- Keep changes minimal and consistent with the surrounding code. Never edit `dist/` or `deprecated/`.
+- Keep changes minimal and consistent with the surrounding code. Never edit `dist/`.
 - `react` and `zustand` stay in `peerDependencies`. Never edit `package-lock.json` by hand.
 - Run the verification required by `AGENTS.md` and the chosen skill (`npm run lint`, `npm test`, `npm run build`, `npm run format:check`) and report the actual results.
 - Do not create, switch, or delete branches, commit, push, merge, tag, or run `npm version` or `npm publish` without explicit user confirmation.

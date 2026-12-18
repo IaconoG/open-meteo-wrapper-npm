@@ -58,7 +58,7 @@ Documentation to sync:
 - Keep naming consistent between `README.md` and `docs/` (same enum, same string, same unit).
 - In `docs/api-reference/`, document every public member and its type.
 - If the public API changed, update `CHANGELOG.md` as appropriate and note that the `open-meteo-contract-update` skill covers the full workflow if code/tests are missing.
-- Do not modify `dist/`, `deprecated/`, or production code during a docs-only task (unless the user asks).
+- Do not modify `dist/` or production code during a docs-only task (unless the user asks).
 
 ### 4. Validation
 
