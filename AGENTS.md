@@ -55,6 +55,13 @@ No cerrar una tarea si alguno de los tres falla.
 - No dejar comentarios TODO sobre trabajos que se puedan realizar ahora.
 - Al editar una función, actualizar o eliminar su comentario si ya no coincide con el código.
 
+## Idioma
+
+- Español: `AGENTS.md`, la documentación pública actual (`README.md`, `docs/**`, `CHANGELOG.md`) y la comunicación con el usuario.
+- Inglés: mensajes y tipos de commits (Conventional Commits), código, identificadores y nombres de archivos, IDs de skills/agentes, y todo el contenido de `.opencode/skills/**` y `.opencode/agents/**` (`description`, `name` y cuerpo).
+- No traducir: `.agents/skills/**` (skills gestionadas por autoskills: se sobrescriben en updates y su integridad se verifica por hash).
+- Migración futura: cuando la documentación pública pase a inglés, traducir `README.md`, `docs/**` y `CHANGELOG.md` en una rama/PR separado (`docs/translate-en`), ejecutar la skill `docs-sync` y actualizar esta sección. No retraducir código, commits ni skills.
+
 ## Git
 
 - Mensajes de commit en formato Conventional Commits (`fix(scope): ...`, `feat(scope): ...`, `docs(scope): ...`, `refactor(scope): ...`, `test(scope): ...`, `chore(scope): ...`), en inglés para mantener consistencia con el historial.
