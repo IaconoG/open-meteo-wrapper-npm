@@ -241,24 +241,28 @@ getForecastWeather: () => get().data?.forecast || null,
 
 #### `getCurrentHourWeather`
 
-La acción `getCurrentHourWeather` obtiene los datos meteorológicos de la hora actual. Devuelve un objeto `HourlyWeatherData` con los datos de la hora actual o `null` si no hay datos disponibles.
+La acción `getCurrentHourWeather` obtiene los datos meteorológicos de la hora actual. Devuelve un objeto `HourlyWeatherData` con los datos de la hora actual o `null` si no hay datos disponibles. Compara la hora local en la zona horaria de los datos usando aritmética de epoch con `data.utcOffsetSeconds`; si el offset no está presente, obtiene la hora local mediante `Intl.DateTimeFormat` con `data.timezone` (y usa componentes locales del runtime si la zona es inválida).
 
 ```typescript
 getCurrentHourWeather() {
   const { data } = get();
-  if (!data) return null;
+  const hourly = data?.currentDay?.hourly;
+  if (!data || !hourly) return null;
 
-  const timezone = data.timezone;
-  const currentLocaleString = new Date().toLocaleString("es-ES", {
-    timeZone: timezone,
-  });
-  const currentHour = new Date(currentLocaleString);
+  const currentHourKey = getLocalHourKey(
+    Date.now(),
+    data.utcOffsetSeconds,
+    data.timezone,
+  );
 
-  // Buscar el pronóstico de la hora actual
-  const currentHourWeather = data.currentDay?.hourly?.find((hour) => {
-    if (!hour.hour) return null;
-    const hourDate = new Date(hour.hour.value);
-    return hourDate.getHours() === currentHour.getHours();
+  const currentHourWeather = hourly.find((hour) => {
+    if (!hour.hour) return false;
+    const hourMs = new Date(hour.hour.value).getTime();
+    if (!Number.isFinite(hourMs)) return false;
+    return (
+      getLocalHourKey(hourMs, data.utcOffsetSeconds, data.timezone) ===
+      currentHourKey
+    );
   });
   return currentHourWeather || null;
 },

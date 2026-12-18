@@ -235,14 +235,7 @@ describe("Weather System Tests", () => {
         currentDay: {
           hourly: [
             {
-              hour: {
-                value: new Date(
-                  new Date().toLocaleString("en", {
-                    timeZone: timezoneTest,
-                  }),
-                ),
-                unit: "iso8601",
-              },
+              hour: { value: new Date(), unit: "iso8601" },
               temperature: { value: 20, unit: "ºC" },
             },
           ],

@@ -11,6 +11,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - Las fechas se solicitan con `timeformat=unixtime` y se resuelven como instantes absolutos con el `utc_offset_seconds` de la respuesta; las cadenas wall-clock sin offset ya no se interpretan en la zona horaria del runtime. Corrige horas desplazadas, huecos vacíos al inicio del día y `current.time`.
 - Los datos `hourly` se agrupan por día local en una sola pasada O(N), sin llamadas `toLocaleString` por elemento.
 - El auto-refresh calcula la próxima medianoche local a partir de `utcOffsetSeconds`, mantiene un único timer, lo cancela con `setAutoRefresh(false)` y se reprograma después del primer fetch.
+- `getCurrentHourWeather` selecciona la hora local actual con `utcOffsetSeconds` (o `timezone` vía `Intl` si falta) en lugar de comparar horas en la zona horaria del runtime.
 - `DailyParams.Et0ReferenceEvapotranspiration` ahora envía `et0_fao_evapotranspiration` (el valor anterior era rechazado con HTTP 400).
 - Las respuestas de error de la API conservan `reason` en `FetchError.info`; los errores 429, 408, `TypeError` de red y los fallos del adaptador se clasifican de forma consistente, y el timer de timeout siempre se limpia.
 - Los bloques `hourly`/`daily` ausentes ya no lanzan excepciones en el adaptador.

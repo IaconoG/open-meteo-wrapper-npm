@@ -14,7 +14,8 @@ import {
 } from "../types/weatherTypes";
 
 const MILLISECONDS_PER_SECOND = 1000;
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * MILLISECONDS_PER_SECOND;
+const MILLISECONDS_PER_HOUR = 60 * 60 * MILLISECONDS_PER_SECOND;
+const MILLISECONDS_PER_DAY = 24 * MILLISECONDS_PER_HOUR;
 
 let autoRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -23,6 +24,57 @@ function clearAutoRefreshTimer(): void {
     clearTimeout(autoRefreshTimer);
     autoRefreshTimer = null;
   }
+}
+
+function getLocalHourKey(
+  timestampMs: number,
+  offsetSeconds?: number,
+  timeZone?: string,
+): number {
+  if (typeof offsetSeconds === "number" && Number.isFinite(offsetSeconds)) {
+    return Math.floor(
+      (timestampMs + offsetSeconds * MILLISECONDS_PER_SECOND) /
+        MILLISECONDS_PER_HOUR,
+    );
+  }
+
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date(timestampMs));
+
+      const read = (type: Intl.DateTimeFormatPartTypes): number => {
+        const part = parts.find((item) => item.type === type);
+        return part ? Number(part.value) : NaN;
+      };
+
+      const year = read("year");
+      const month = read("month");
+      const day = read("day");
+      const hour = read("hour");
+      if ([year, month, day, hour].every(Number.isFinite)) {
+        return Date.UTC(year, month - 1, day, hour) / MILLISECONDS_PER_HOUR;
+      }
+    } catch {
+      // Invalid timezone: fall back to runtime-local components below.
+    }
+  }
+
+  const date = new Date(timestampMs);
+  return (
+    Date.UTC(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      date.getHours(),
+    ) / MILLISECONDS_PER_HOUR
+  );
 }
 
 function millisecondsUntilNextLocalMidnight(
@@ -259,23 +311,27 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
 
       /**
        * Devuelve los datos meteorológicos de la hora actual.
-       * Busca la hora local actual en el array de horas del día.
+       * Busca la hora local actual en la zona horaria de los datos.
        */
       getCurrentHourWeather() {
         const { data } = get();
-        if (!data) return null;
+        const hourly = data?.currentDay?.hourly;
+        if (!data || !hourly) return null;
 
-        const timezone = data.timezone;
-        const currentLocaleString = new Date().toLocaleString("en", {
-          timeZone: timezone,
-        });
-        const currentHour = new Date(currentLocaleString);
+        const currentHourKey = getLocalHourKey(
+          Date.now(),
+          data.utcOffsetSeconds,
+          data.timezone,
+        );
 
-        // Buscar el pronóstico de la hora actual
-        const currentHourWeather = data.currentDay?.hourly?.find((hour) => {
-          if (!hour.hour) return null;
-          const hourDate = new Date(hour.hour.value);
-          return hourDate.getHours() === currentHour.getHours();
+        const currentHourWeather = hourly.find((hour) => {
+          if (!hour.hour) return false;
+          const hourMs = new Date(hour.hour.value).getTime();
+          if (!Number.isFinite(hourMs)) return false;
+          return (
+            getLocalHourKey(hourMs, data.utcOffsetSeconds, data.timezone) ===
+            currentHourKey
+          );
         });
         return currentHourWeather || null;
       },
