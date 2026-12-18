@@ -130,6 +130,7 @@ export interface StructureWeatherData {
   latitude: number;
   longitude: number;
   timezone: string;
+  utcOffsetSeconds?: number;
   current?: CurrentWeatherData;
   pastDay: DailyWeatherData[];
   currentDay: DailyWeatherData;

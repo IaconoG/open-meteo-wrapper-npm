@@ -58,6 +58,33 @@ describe("OpenMeteoClient", () => {
     );
   });
 
+  it("solicita timeformat=unixtime para recibir timestamps absolutos", async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        latitude: 1,
+        longitude: 2,
+        timezone: "UTC",
+        hourly: { time: [] },
+        daily: { time: [] },
+      }),
+    });
+
+    const client = new OpenMeteoClient();
+    await client.fetchRaw({
+      latitude: 1,
+      longitude: 2,
+      hourly: [],
+      daily: [],
+      timezone: "UTC",
+      past_days: 0,
+      forecast_days: 1,
+    });
+
+    const url = new URL((global.fetch as jest.Mock).mock.calls[0][0]);
+    expect(url.searchParams.get("timeformat")).toBe("unixtime");
+  });
+
   it("construye una consulta por intervalo de tiempo con current", async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,

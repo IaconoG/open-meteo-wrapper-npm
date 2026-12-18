@@ -1,4 +1,4 @@
-import { WeatherData } from "../../types/apiTypes";
+import { ApiTime, WeatherData } from "../../types/apiTypes";
 import {
   FetchWeatherProps,
   ForecastLengthFetchWeatherProps,
@@ -20,6 +20,186 @@ export interface IWeatherAdapter {
   ): StructureWeatherData;
 }
 
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
+const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
+const MILLISECONDS_PER_SECOND = 1000;
+
+const WALL_CLOCK_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+
+type HourlyBuckets = Map<number, Map<number, number>>;
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function hasExplicitOffset(value: string): boolean {
+  return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+}
+
+function parseWallClockSeconds(value: string): number | null {
+  const match = WALL_CLOCK_PATTERN.exec(value);
+  if (!match) return null;
+
+  const [, year, month, day, hour = "0", minute = "0", second = "0"] = match;
+  return (
+    Date.UTC(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second),
+    ) / MILLISECONDS_PER_SECOND
+  );
+}
+
+/**
+ * Convierte un timestamp de Open-Meteo a epoch en segundos.
+ * Los valores numéricos y los strings con offset son absolutos; los strings
+ * sin offset representan hora local y se resuelven con el offset del request.
+ */
+function normalizeEpochSeconds(value: ApiTime, offsetSeconds: number): number {
+  if (value instanceof Date) {
+    return value.getTime() / MILLISECONDS_PER_SECOND;
+  }
+
+  if (isFiniteNumber(value)) {
+    return value > 1e12 ? value / MILLISECONDS_PER_SECOND : value;
+  }
+
+  const text = value.trim();
+  if (/^\d+$/.test(text)) {
+    const numeric = Number(text);
+    return numeric > 1e12 ? numeric / MILLISECONDS_PER_SECOND : numeric;
+  }
+
+  if (hasExplicitOffset(text)) {
+    return Date.parse(text) / MILLISECONDS_PER_SECOND;
+  }
+
+  const wallClockSeconds = parseWallClockSeconds(text);
+  if (wallClockSeconds !== null) {
+    return wallClockSeconds - offsetSeconds;
+  }
+
+  return Date.parse(text) / MILLISECONDS_PER_SECOND;
+}
+
+function toDate(value: ApiTime, offsetSeconds: number): Date {
+  return new Date(
+    normalizeEpochSeconds(value, offsetSeconds) * MILLISECONDS_PER_SECOND,
+  );
+}
+
+function localDayKey(epochSeconds: number, offsetSeconds: number): number {
+  return Math.floor((epochSeconds + offsetSeconds) / SECONDS_PER_DAY);
+}
+
+function localHour(epochSeconds: number, offsetSeconds: number): number {
+  const hour =
+    Math.floor((epochSeconds + offsetSeconds) / SECONDS_PER_HOUR) % 24;
+  return hour < 0 ? hour + 24 : hour;
+}
+
+function localMidnightEpoch(dayKey: number, offsetSeconds: number): number {
+  return dayKey * SECONDS_PER_DAY - offsetSeconds;
+}
+
+function toReferenceInstantMs(value: ApiTime): number | null {
+  if (value instanceof Date) {
+    const milliseconds = value.getTime();
+    return Number.isFinite(milliseconds) ? milliseconds : null;
+  }
+
+  if (isFiniteNumber(value)) {
+    return value > 1e12 ? value : value * MILLISECONDS_PER_SECOND;
+  }
+
+  const text = value.trim();
+  if (/^\d+$/.test(text)) {
+    const numeric = Number(text);
+    return numeric > 1e12 ? numeric : numeric * MILLISECONDS_PER_SECOND;
+  }
+
+  if (hasExplicitOffset(text)) {
+    const parsed = Date.parse(text);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  const wallClockSeconds = parseWallClockSeconds(text);
+  return wallClockSeconds === null
+    ? null
+    : wallClockSeconds * MILLISECONDS_PER_SECOND;
+}
+
+function getReferenceInstantMs(raw: WeatherData): number | null {
+  const candidates: (ApiTime | undefined)[] = [
+    raw.current?.time,
+    raw.daily?.time?.[0],
+    raw.hourly?.time?.[0],
+  ];
+
+  for (const candidate of candidates) {
+    if (candidate === undefined) continue;
+    const instant = toReferenceInstantMs(candidate);
+    if (instant !== null) return instant;
+  }
+
+  return null;
+}
+
+function getTimeZoneOffsetSeconds(timeZone: string, instantMs: number): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(instantMs));
+
+    const read = (type: Intl.DateTimeFormatPartTypes): number => {
+      const part = parts.find((item) => item.type === type);
+      return part ? Number(part.value) : 0;
+    };
+
+    const wallClockMs = Date.UTC(
+      read("year"),
+      read("month") - 1,
+      read("day"),
+      read("hour"),
+      read("minute"),
+      read("second"),
+    );
+
+    return Math.round((wallClockMs - instantMs) / MILLISECONDS_PER_SECOND);
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Open-Meteo fija `utc_offset_seconds` por request. Si un cliente no lo
+ * devuelve, se deriva una sola vez desde la zona horaria y el primer timestamp.
+ */
+function resolveUtcOffsetSeconds(raw: WeatherData): number {
+  if (isFiniteNumber(raw.utc_offset_seconds)) {
+    return raw.utc_offset_seconds;
+  }
+
+  const referenceInstantMs = getReferenceInstantMs(raw);
+  if (referenceInstantMs === null || !raw.timezone) {
+    return 0;
+  }
+
+  return getTimeZoneOffsetSeconds(raw.timezone, referenceInstantMs);
+}
+
 export class OpenMeteoAdapter implements IWeatherAdapter {
   adapt(
     raw: WeatherData,
@@ -37,18 +217,27 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
           } as ForecastLengthFetchWeatherProps)
         : paramsOrPastDays;
 
-    const dailyCount = raw.daily.time?.length ?? 0;
+    const dailyCount = raw.daily?.time?.length ?? 0;
+    const offsetSeconds = resolveUtcOffsetSeconds(raw);
+    const hourlyBuckets = this.buildHourlyBuckets(raw, offsetSeconds);
 
     if (params.mode === WeatherQueryMode.TimeInterval) {
-      const intervalDays = this.processWeatherData(raw, 0, dailyCount);
+      const intervalDays = this.processWeatherData(
+        raw,
+        0,
+        dailyCount,
+        offsetSeconds,
+        hourlyBuckets,
+      );
 
       return {
-        current: this.getCurrentData(raw),
+        current: this.getCurrentData(raw, offsetSeconds),
         pastDay: [],
         currentDay:
           intervalDays.length > 0 ? intervalDays[0] : ({} as DailyWeatherData),
         forecast: intervalDays.slice(1),
         timezone: raw.timezone,
+        utcOffsetSeconds: offsetSeconds,
         latitude: raw.latitude,
         longitude: raw.longitude,
       };
@@ -64,27 +253,74 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
       raw,
       currentDayIndex,
       forecastDayStartIndex,
+      offsetSeconds,
+      hourlyBuckets,
     );
     const currentDay =
       processedData.length > 0 ? processedData[0] : ({} as DailyWeatherData);
 
     return {
-      current: this.getCurrentData(raw),
-      pastDay: this.processWeatherData(raw, 0, currentDayIndex),
+      current: this.getCurrentData(raw, offsetSeconds),
+      pastDay: this.processWeatherData(
+        raw,
+        0,
+        currentDayIndex,
+        offsetSeconds,
+        hourlyBuckets,
+      ),
       currentDay,
-      forecast: this.processWeatherData(raw, forecastDayStartIndex, totalDays),
+      forecast: this.processWeatherData(
+        raw,
+        forecastDayStartIndex,
+        totalDays,
+        offsetSeconds,
+        hourlyBuckets,
+      ),
       timezone: raw.timezone,
+      utcOffsetSeconds: offsetSeconds,
       latitude: raw.latitude,
       longitude: raw.longitude,
     };
+  }
+
+  private buildHourlyBuckets(
+    raw: WeatherData,
+    offsetSeconds: number,
+  ): HourlyBuckets {
+    const buckets: HourlyBuckets = new Map();
+    const time = raw.hourly?.time;
+
+    if (!time) return buckets;
+
+    for (let index = 0; index < time.length; index++) {
+      const epochSeconds = normalizeEpochSeconds(time[index], offsetSeconds);
+      if (!Number.isFinite(epochSeconds)) continue;
+
+      const dayKey = localDayKey(epochSeconds, offsetSeconds);
+      const hour = localHour(epochSeconds, offsetSeconds);
+
+      let dayBucket = buckets.get(dayKey);
+      if (!dayBucket) {
+        dayBucket = new Map();
+        buckets.set(dayKey, dayBucket);
+      }
+
+      dayBucket.set(hour, index);
+    }
+
+    return buckets;
   }
 
   private processWeatherData(
     raw: WeatherData,
     startIndex: number,
     endIndex: number,
+    offsetSeconds: number,
+    hourlyBuckets: HourlyBuckets,
   ): DailyWeatherData[] {
-    const { daily } = raw;
+    const daily = raw.daily;
+    if (!daily?.time) return [];
+
     const structuredDays: DailyWeatherData[] = [];
 
     const {
@@ -113,9 +349,16 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
 
     for (let i = startIndex; i < endIndex; i++) {
       const dailyData: DailyWeatherData = {};
+      const dayEpochSeconds =
+        time[i] !== undefined
+          ? normalizeEpochSeconds(time[i], offsetSeconds)
+          : NaN;
 
-      if (time?.[i]) {
-        dailyData.day = { value: new Date(time[i]), unit: UNITS.time };
+      if (Number.isFinite(dayEpochSeconds)) {
+        dailyData.day = {
+          value: new Date(dayEpochSeconds * MILLISECONDS_PER_SECOND),
+          unit: UNITS.time,
+        };
       }
 
       if (temperature_2m_max?.[i] !== undefined) {
@@ -182,27 +425,30 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
         }
       }
 
-      if (sunrise?.[i]) {
+      if (sunrise?.[i] !== undefined) {
         dailyData.sunrise = {
-          value: new Date(sunrise[i]),
+          value: toDate(sunrise[i], offsetSeconds),
           unit: UNITS.sunrise,
         };
       }
 
-      if (sunset?.[i]) {
-        dailyData.sunset = { value: new Date(sunset[i]), unit: UNITS.sunset };
+      if (sunset?.[i] !== undefined) {
+        dailyData.sunset = {
+          value: toDate(sunset[i], offsetSeconds),
+          unit: UNITS.sunset,
+        };
       }
 
       if (daylight_duration?.[i] !== undefined) {
         dailyData.daylightDuration = {
-          value: daylight_duration[i] / 3600,
+          value: daylight_duration[i] / SECONDS_PER_HOUR,
           unit: UNITS.daylight_duration,
         };
       }
 
       if (sunshine_duration?.[i] !== undefined) {
         dailyData.sunshineDuration = {
-          value: sunshine_duration[i] / 3600,
+          value: sunshine_duration[i] / SECONDS_PER_HOUR,
           unit: UNITS.sunshine_duration,
         };
       }
@@ -256,7 +502,14 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
         };
       }
 
-      dailyData.hourly = this.getHourlyData(raw, i);
+      if (Number.isFinite(dayEpochSeconds)) {
+        dailyData.hourly = this.getHourlyData(
+          raw,
+          localDayKey(dayEpochSeconds, offsetSeconds),
+          offsetSeconds,
+          hourlyBuckets,
+        );
+      }
 
       structuredDays.push(dailyData);
     }
@@ -266,9 +519,11 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
 
   private getHourlyData(
     raw: WeatherData,
-    dayIndex: number,
+    dayKey: number,
+    offsetSeconds: number,
+    hourlyBuckets: HourlyBuckets,
   ): HourlyWeatherData[] {
-    const { hourly, daily } = raw;
+    const hourly = raw.hourly ?? { time: [] };
     const {
       time,
       temperature_2m,
@@ -293,204 +548,166 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
       is_day,
     } = hourly;
 
-    const timeZone = raw.timezone || "UTC";
-
-    // Si daily.time está en formato 'YYYY-MM-DD' (sin timezone), usar ese valor como la fecha local
-    let dayYearLocal: number;
-    let dayMonthLocal: number;
-    let dayDayLocal: number;
-    const dayTimeValue: string | Date = daily.time[dayIndex];
-    if (
-      typeof dayTimeValue === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(dayTimeValue)
-    ) {
-      const parts = dayTimeValue.split("-").map(Number);
-      dayYearLocal = parts[0];
-      dayMonthLocal = parts[1] - 1;
-      dayDayLocal = parts[2];
-    } else {
-      const dayDate = new Date(dayTimeValue);
-      dayYearLocal = Number(
-        dayDate.toLocaleString("en", { timeZone, year: "numeric" }),
-      );
-      dayMonthLocal =
-        Number(dayDate.toLocaleString("en", { timeZone, month: "numeric" })) -
-        1;
-      dayDayLocal = Number(
-        dayDate.toLocaleString("en", { timeZone, day: "numeric" }),
-      );
-    }
-
+    const dayBucket = hourlyBuckets.get(dayKey);
     const hourlyData: HourlyWeatherData[] = [];
 
     for (let hour = 0; hour < 24; hour++) {
-      let foundIndex = -1;
-      for (let i = 0; i < time.length; i++) {
-        const hourDate = new Date(time[i]);
-        const hourYearLocal = Number(
-          hourDate.toLocaleString("en", { timeZone, year: "numeric" }),
-        );
-        const hourMonthLocal =
-          Number(
-            hourDate.toLocaleString("en", { timeZone, month: "numeric" }),
-          ) - 1;
-        const hourDayLocal = Number(
-          hourDate.toLocaleString("en", { timeZone, day: "numeric" }),
-        );
-        const hourHourLocal = Number(
-          hourDate.toLocaleString("en", {
-            timeZone,
-            hour: "numeric",
-            hour12: false,
-          }),
-        );
+      const index = dayBucket?.get(hour);
 
-        if (
-          hourYearLocal === dayYearLocal &&
-          hourMonthLocal === dayMonthLocal &&
-          hourDayLocal === dayDayLocal &&
-          hourHourLocal === hour
-        ) {
-          foundIndex = i;
-          break;
-        }
+      if (index === undefined) {
+        const missingEpoch =
+          localMidnightEpoch(dayKey, offsetSeconds) + hour * SECONDS_PER_HOUR;
+        hourlyData.push({
+          hour: {
+            value: new Date(missingEpoch * MILLISECONDS_PER_SECOND),
+            unit: UNITS.hour,
+          },
+        });
+        continue;
       }
 
-      if (foundIndex !== -1) {
-        const i = foundIndex;
-        const hourData: HourlyWeatherData = {};
-        hourData.hour = { value: new Date(time[i]), unit: UNITS.hour };
+      const hourEpochSeconds = normalizeEpochSeconds(
+        time[index],
+        offsetSeconds,
+      );
+      const hourData: HourlyWeatherData = {
+        hour: {
+          value: new Date(hourEpochSeconds * MILLISECONDS_PER_SECOND),
+          unit: UNITS.hour,
+        },
+      };
 
-        if (temperature_2m?.[i] !== undefined) {
-          hourData.temperature = {
-            value: temperature_2m[i],
-            unit: UNITS.temperature_2m,
-          };
-        }
-        if (relative_humidity_2m?.[i] !== undefined) {
-          hourData.relativeHumidity = {
-            value: relative_humidity_2m[i],
-            unit: UNITS.relative_humidity_2m,
-          };
-        }
-        if (dew_point_2m?.[i] !== undefined) {
-          hourData.dewPoint = {
-            value: dew_point_2m[i],
-            unit: UNITS.dew_point_2m,
-          };
-        }
-        if (apparent_temperature?.[i] !== undefined) {
-          hourData.apparentTemperature = {
-            value: apparent_temperature[i],
-            unit: UNITS.apparent_temperature,
-          };
-        }
-        if (precipitation_probability?.[i] !== undefined) {
-          hourData.precipitationProbability = {
-            value: precipitation_probability[i],
-            unit: UNITS.precipitation_probability,
-          };
-        }
-        if (precipitation?.[i] !== undefined) {
-          hourData.precipitation = {
-            value: precipitation[i],
-            unit: UNITS.precipitation,
-          };
-        }
-        if (rain?.[i] !== undefined) {
-          hourData.rain = { value: rain[i], unit: UNITS.rain };
-        }
-        if (showers?.[i] !== undefined) {
-          hourData.showers = { value: showers[i], unit: UNITS.showers };
-        }
-        if (snowfall?.[i] !== undefined) {
-          hourData.snowfall = { value: snowfall[i], unit: UNITS.snowfall };
-        }
-        if (snow_depth?.[i] !== undefined) {
-          hourData.snowDepth = { value: snow_depth[i], unit: UNITS.snow_depth };
-        }
-        if (weather_code?.[i] !== undefined) {
-          hourData.weatherCode = {
-            value: weather_code[i],
-            unit: UNITS.weather_code,
-          };
-          const description = WMO_WEATHER_CODES[weather_code[i]];
-          if (description) {
-            hourData.weatherDescription = { value: description, unit: "text" };
-          }
-        }
-        if (pressure_msl?.[i] !== undefined) {
-          hourData.pressureMsl = {
-            value: pressure_msl[i],
-            unit: UNITS.pressure_msl,
-          };
-        }
-        if (surface_pressure?.[i] !== undefined) {
-          hourData.surfacePressure = {
-            value: surface_pressure[i],
-            unit: UNITS.surface_pressure,
-          };
-        }
-        if (cloud_cover?.[i] !== undefined) {
-          hourData.cloudCover = {
-            value: cloud_cover[i],
-            unit: UNITS.cloud_cover,
-          };
-        }
-        if (visibility?.[i] !== undefined) {
-          hourData.visibility = {
-            value: visibility[i] / 1000,
-            unit: UNITS.visibility,
-          };
-        }
-        if (
-          wind_speed_10m?.[i] !== undefined ||
-          wind_direction_10m?.[i] !== undefined
-        ) {
-          hourData.wind = {
-            speed: {
-              value: wind_speed_10m?.[i] || 0,
-              unit: UNITS.wind_speed_10m,
-            },
-          };
-          if (wind_direction_10m?.[i] !== undefined) {
-            hourData.wind.direction = {
-              value: wind_direction_10m[i],
-              unit: UNITS.wind_direction_10m,
-            };
-          }
-        }
-        if (wind_gusts_10m?.[i] !== undefined) {
-          hourData.windGusts = {
-            value: wind_gusts_10m[i],
-            unit: UNITS.wind_gusts_10m,
-          };
-        }
-        if (uv_index?.[i] !== undefined) {
-          const uvValue = uv_index[i];
-          hourData.uv = {
-            value: uvValue,
-            riskLevel: getUvRiskLevel(uvValue),
-            description: getUvDescription(uvValue),
-            unit: "index",
-          };
-        }
-        if (is_day?.[i] !== undefined) {
-          hourData.isDay = { value: is_day[i], unit: UNITS.is_day };
-        }
-        hourlyData.push(hourData);
-      } else {
-        const missingHour = new Date(
-          Date.UTC(dayYearLocal, dayMonthLocal, dayDayLocal, hour, 0, 0, 0),
-        );
-        hourlyData.push({ hour: { value: missingHour, unit: UNITS.hour } });
+      if (temperature_2m?.[index] !== undefined) {
+        hourData.temperature = {
+          value: temperature_2m[index],
+          unit: UNITS.temperature_2m,
+        };
       }
+      if (relative_humidity_2m?.[index] !== undefined) {
+        hourData.relativeHumidity = {
+          value: relative_humidity_2m[index],
+          unit: UNITS.relative_humidity_2m,
+        };
+      }
+      if (dew_point_2m?.[index] !== undefined) {
+        hourData.dewPoint = {
+          value: dew_point_2m[index],
+          unit: UNITS.dew_point_2m,
+        };
+      }
+      if (apparent_temperature?.[index] !== undefined) {
+        hourData.apparentTemperature = {
+          value: apparent_temperature[index],
+          unit: UNITS.apparent_temperature,
+        };
+      }
+      if (precipitation_probability?.[index] !== undefined) {
+        hourData.precipitationProbability = {
+          value: precipitation_probability[index],
+          unit: UNITS.precipitation_probability,
+        };
+      }
+      if (precipitation?.[index] !== undefined) {
+        hourData.precipitation = {
+          value: precipitation[index],
+          unit: UNITS.precipitation,
+        };
+      }
+      if (rain?.[index] !== undefined) {
+        hourData.rain = { value: rain[index], unit: UNITS.rain };
+      }
+      if (showers?.[index] !== undefined) {
+        hourData.showers = { value: showers[index], unit: UNITS.showers };
+      }
+      if (snowfall?.[index] !== undefined) {
+        hourData.snowfall = { value: snowfall[index], unit: UNITS.snowfall };
+      }
+      if (snow_depth?.[index] !== undefined) {
+        hourData.snowDepth = {
+          value: snow_depth[index],
+          unit: UNITS.snow_depth,
+        };
+      }
+      if (weather_code?.[index] !== undefined) {
+        hourData.weatherCode = {
+          value: weather_code[index],
+          unit: UNITS.weather_code,
+        };
+        const description = WMO_WEATHER_CODES[weather_code[index]];
+        if (description) {
+          hourData.weatherDescription = { value: description, unit: "text" };
+        }
+      }
+      if (pressure_msl?.[index] !== undefined) {
+        hourData.pressureMsl = {
+          value: pressure_msl[index],
+          unit: UNITS.pressure_msl,
+        };
+      }
+      if (surface_pressure?.[index] !== undefined) {
+        hourData.surfacePressure = {
+          value: surface_pressure[index],
+          unit: UNITS.surface_pressure,
+        };
+      }
+      if (cloud_cover?.[index] !== undefined) {
+        hourData.cloudCover = {
+          value: cloud_cover[index],
+          unit: UNITS.cloud_cover,
+        };
+      }
+      if (visibility?.[index] !== undefined) {
+        hourData.visibility = {
+          value: visibility[index] / 1000,
+          unit: UNITS.visibility,
+        };
+      }
+      if (
+        wind_speed_10m?.[index] !== undefined ||
+        wind_direction_10m?.[index] !== undefined
+      ) {
+        hourData.wind = {
+          speed: {
+            value: wind_speed_10m?.[index] || 0,
+            unit: UNITS.wind_speed_10m,
+          },
+        };
+        if (wind_direction_10m?.[index] !== undefined) {
+          hourData.wind.direction = {
+            value: wind_direction_10m[index],
+            unit: UNITS.wind_direction_10m,
+          };
+        }
+      }
+      if (wind_gusts_10m?.[index] !== undefined) {
+        hourData.windGusts = {
+          value: wind_gusts_10m[index],
+          unit: UNITS.wind_gusts_10m,
+        };
+      }
+      if (uv_index?.[index] !== undefined) {
+        const uvValue = uv_index[index];
+        hourData.uv = {
+          value: uvValue,
+          riskLevel: getUvRiskLevel(uvValue),
+          description: getUvDescription(uvValue),
+          unit: "index",
+        };
+      }
+      if (is_day?.[index] !== undefined) {
+        hourData.isDay = { value: is_day[index], unit: UNITS.is_day };
+      }
+
+      hourlyData.push(hourData);
     }
 
     return hourlyData;
   }
 
-  private getCurrentData(raw: WeatherData): CurrentWeatherData | undefined {
+  private getCurrentData(
+    raw: WeatherData,
+    offsetSeconds: number,
+  ): CurrentWeatherData | undefined {
     const current = raw.current;
     if (!current) {
       return undefined;
@@ -498,8 +715,11 @@ export class OpenMeteoAdapter implements IWeatherAdapter {
 
     const currentData: CurrentWeatherData = {};
 
-    if (current.time) {
-      currentData.time = { value: new Date(current.time), unit: UNITS.time };
+    if (current.time !== undefined) {
+      currentData.time = {
+        value: toDate(current.time, offsetSeconds),
+        unit: UNITS.time,
+      };
     }
 
     if (current.weather_code !== undefined) {

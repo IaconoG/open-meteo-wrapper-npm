@@ -34,6 +34,7 @@ export class OpenMeteoClient implements IWeatherApiClient {
         hourly: hourly.join(","),
         daily: daily.join(","),
         timezone,
+        timeformat: "unixtime",
       };
 
       if (current?.length) {
