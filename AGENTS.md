@@ -74,3 +74,6 @@ No cerrar una tarea si alguno de los tres falla.
 - Validación mínima antes de un commit de código: `npm run lint`, `npm test`, `npm run build` y `npm run format:check`. Para commits solo de docs/config, indicar explícitamente que no requiere validación de código.
 
 ## Agents and skills
+
+- `.opencode/agents/reviewer.md` — subagente `reviewer` de solo lectura para revisar cambios en busca de bugs, regresiones y tests faltantes; usar con el skill `code-review`.
+- `.opencode/agents/updater.md` — subagente `updater` para actualizaciones de dependencias (`deps-upgrade`) y del contrato de Open-Meteo (`open-meteo-contract-update`).
