@@ -4,15 +4,17 @@
  */
 
 import { WEATHER_CONSTANTS } from "../utils/constants";
+import { isFetchError } from "../utils/guards";
 import {
+  ErrorType,
   FetchWeatherProps,
   StructureWeatherData,
   FetchError,
+  MessageType,
   WeatherQueryMode,
 } from "../types/weatherTypes";
 import { OpenMeteoClient, IWeatherApiClient } from "./api/OpenMeteoClient";
 import { OpenMeteoAdapter, IWeatherAdapter } from "./adapters/OpenMeteoAdapter";
-import { WeatherData } from "@/types/apiTypes";
 
 /**
  * Realiza una solicitud a la API de Open-Meteo para obtener datos meteorológicos.
@@ -73,10 +75,19 @@ export const fetchWeather = async (
           forecast_days,
         });
 
-  if ("error" in (raw as FetchError)) {
-    return raw as FetchError;
+  if (isFetchError(raw)) {
+    return raw;
   }
 
-  const adapted = adapterToUse.adapt(raw as WeatherData, params);
-  return adapted;
+  try {
+    return adapterToUse.adapt(raw, params);
+  } catch (error) {
+    return {
+      error: "No pudimos procesar los datos meteorológicos recibidos.",
+      info: error instanceof Error ? error.message : undefined,
+      status: 0,
+      type: MessageType.ERROR,
+      errorType: ErrorType.DATA_ERROR,
+    };
+  }
 };

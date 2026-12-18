@@ -1,9 +1,13 @@
 import { fetchWeather } from "../services/weatherService";
+import { IWeatherAdapter } from "../services/adapters/OpenMeteoAdapter";
 import {
+  ErrorType,
+  FetchError,
   FetchWeatherProps,
   HourlyParams,
   DailyParams,
   CurrentParams,
+  MessageType,
   WeatherQueryMode,
 } from "../types/weatherTypes";
 import { WeatherData } from "../types/apiTypes";
@@ -216,6 +220,26 @@ describe("weatherService", () => {
       expect(mockAbort).toHaveBeenCalled();
 
       jest.useRealTimers();
+    });
+
+    it("devuelve DATA_ERROR si el adaptador falla", async () => {
+      const client = {
+        fetchRaw: jest.fn().mockResolvedValue(mockApiResponse),
+      };
+      const adapter = {
+        adapt: jest.fn(() => {
+          throw new Error("boom");
+        }),
+      } as unknown as IWeatherAdapter;
+
+      const result = await fetchWeather(validParams, { client, adapter });
+
+      expect(result).toMatchObject({
+        errorType: ErrorType.DATA_ERROR,
+        type: MessageType.ERROR,
+        status: 0,
+      });
+      expect((result as FetchError).info).toContain("boom");
     });
   });
 });

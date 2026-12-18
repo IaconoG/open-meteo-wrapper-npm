@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { produce } from "immer";
 import { fetchWeather } from "../services/weatherService";
+import { isFetchError } from "../utils/guards";
 import {
   DailyWeatherData,
   FetchWeatherProps,
@@ -146,10 +147,10 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
           const result = await defaultFetcher(params);
 
           // Verifica si la respuesta contiene un error
-          if ("error" in (result as FetchError)) {
+          if (isFetchError(result)) {
             set(
               produce((draft) => {
-                draft.error = result as FetchError;
+                draft.error = result;
                 draft.loading = false;
               }),
             );

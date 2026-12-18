@@ -1,4 +1,5 @@
 import { OpenMeteoClient } from "../services/api/OpenMeteoClient";
+import { isFetchError } from "../utils/guards";
 import {
   CurrentParams,
   DailyParams,
@@ -26,6 +27,10 @@ describeLive("Open-Meteo live contract", () => {
       forecast_days: 1,
     });
 
-    expect(result).not.toHaveProperty("error");
+    if (isFetchError(result)) {
+      throw new Error(result.info ?? result.error);
+    }
+
+    expect(isFetchError(result)).toBe(false);
   });
 });

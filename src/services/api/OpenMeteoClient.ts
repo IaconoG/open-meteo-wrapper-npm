@@ -12,6 +12,15 @@ export interface IWeatherApiClient {
   fetchRaw(params: FetchWeatherProps): Promise<WeatherData | FetchError>;
 }
 
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    (error as { name?: string }).name === "AbortError"
+  );
+}
+
 export class OpenMeteoClient implements IWeatherApiClient {
   async fetchRaw({
     latitude,
@@ -59,56 +68,36 @@ export class OpenMeteoClient implements IWeatherApiClient {
         WEATHER_CONSTANTS.REQUEST_TIMEOUT,
       );
 
-      const response = await fetch(url.toString(), {
-        signal: controller.signal,
-      });
+      try {
+        const response = await fetch(url.toString(), {
+          signal: controller.signal,
+        });
 
-      clearTimeout(timeout);
-
-      if (!response.ok) {
-        if (response.status >= 500) {
-          return this.buildError({
-            error:
-              "Debido a un problema en el servidor, no podemos obtener la información del clima.",
-            info: "Por favor, inténtalo de nuevo más tarde.",
-            status: response.status,
-            errorType: ErrorType.API_ERROR,
-          });
-        } else if (response.status >= 400) {
-          if (response.status === 408) {
-            return this.buildError({
-              error: "La solicitud ha tardado demasiado tiempo en completarse.",
-              status: 408,
-              info: "Revisa tu conexión a internet e intenta de nuevo.",
-              type: MessageType.WARNING,
-              errorType: ErrorType.NETWORK_ERROR,
-            });
-          } else {
-            return this.buildError({
-              error: "No pudimos obtener la información del clima.",
-              info: "Verifica que la ubicación ingresada sea correcta e inténtalo de nuevo.",
-              status: response.status,
-              type: MessageType.WARNING,
-              errorType: ErrorType.API_ERROR,
-            });
-          }
-        } else {
-          return this.buildError({
-            error: "Ocurrió un error al obtener los datos del clima.",
-            status: response.status,
-            errorType: ErrorType.UNKNOWN_ERROR,
-          });
+        if (!response.ok) {
+          return await this.buildHttpError(response);
         }
-      }
 
-      const data: WeatherData = await response.json();
-      return data;
+        const data: WeatherData = await response.json();
+        return data;
+      } finally {
+        clearTimeout(timeout);
+      }
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
+      if (isAbortError(error)) {
         return this.buildError({
           error: "La solicitud ha tardado demasiado tiempo en completarse.",
           status: 408,
           info: "Revisa tu conexión a internet e intenta de nuevo.",
+          type: MessageType.WARNING,
+          errorType: ErrorType.NETWORK_ERROR,
+        });
+      }
+
+      if (error instanceof TypeError) {
+        return this.buildError({
+          error: "No se pudo conectar con el servicio meteorológico.",
+          info: "Revisa tu conexión a internet e inténtalo de nuevo.",
+          status: 0,
           type: MessageType.WARNING,
           errorType: ErrorType.NETWORK_ERROR,
         });
@@ -122,6 +111,80 @@ export class OpenMeteoClient implements IWeatherApiClient {
         errorType: ErrorType.UNKNOWN_ERROR,
       });
     }
+  }
+
+  private async buildHttpError(response: Response): Promise<FetchError> {
+    const reason = await this.readApiReason(response);
+    const status = response.status;
+
+    if (status === 408) {
+      return this.buildError({
+        error: "La solicitud ha tardado demasiado tiempo en completarse.",
+        status,
+        info: reason ?? "Revisa tu conexión a internet e intenta de nuevo.",
+        type: MessageType.WARNING,
+        errorType: ErrorType.NETWORK_ERROR,
+      });
+    }
+
+    if (status === 429) {
+      return this.buildError({
+        error: "Se alcanzó el límite de solicitudes a la API de Open-Meteo.",
+        status,
+        info: reason ?? "Espera unos minutos antes de volver a intentarlo.",
+        type: MessageType.WARNING,
+        errorType: ErrorType.API_ERROR,
+      });
+    }
+
+    if (status >= 400 && status < 500) {
+      return this.buildError({
+        error: "No pudimos obtener la información del clima.",
+        info:
+          reason ??
+          "Verifica que los parámetros de la consulta sean correctos e inténtalo de nuevo.",
+        status,
+        type: MessageType.WARNING,
+        errorType: ErrorType.API_ERROR,
+      });
+    }
+
+    if (status >= 500) {
+      return this.buildError({
+        error:
+          "Debido a un problema en el servidor, no podemos obtener la información del clima.",
+        info: reason ?? "Por favor, inténtalo de nuevo más tarde.",
+        status,
+        errorType: ErrorType.API_ERROR,
+      });
+    }
+
+    return this.buildError({
+      error: "Ocurrió un error al obtener los datos del clima.",
+      info: reason,
+      status,
+      errorType: ErrorType.UNKNOWN_ERROR,
+    });
+  }
+
+  private async readApiReason(response: Response): Promise<string | undefined> {
+    if (typeof response.json !== "function") return undefined;
+
+    try {
+      const body: unknown = await response.json();
+      if (
+        typeof body === "object" &&
+        body !== null &&
+        "reason" in body &&
+        typeof (body as { reason?: unknown }).reason === "string"
+      ) {
+        return (body as { reason: string }).reason;
+      }
+    } catch {
+      return undefined;
+    }
+
+    return undefined;
   }
 
   private buildError({
