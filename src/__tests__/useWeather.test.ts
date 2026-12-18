@@ -356,6 +356,12 @@ describe("Weather System Tests", () => {
       });
       renderHook(() => useWeather());
       expect(mockScheduleAutoRefresh).toHaveBeenCalled();
+
+      // Al llegar los datos, debe reprogramar el refresco
+      act(() => {
+        useWeatherStore.setState({ data: mockWeatherData });
+      });
+      expect(mockScheduleAutoRefresh).toHaveBeenCalledTimes(2);
     });
 
     it("should memoize data to prevent unnecessary re-renders", async () => {

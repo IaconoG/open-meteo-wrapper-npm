@@ -12,6 +12,28 @@ import {
   MessageType,
 } from "../types/weatherTypes";
 
+const MILLISECONDS_PER_SECOND = 1000;
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * MILLISECONDS_PER_SECOND;
+
+let autoRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearAutoRefreshTimer(): void {
+  if (autoRefreshTimer !== null) {
+    clearTimeout(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+}
+
+function millisecondsUntilNextLocalMidnight(
+  nowMs: number,
+  utcOffsetSeconds: number,
+): number {
+  const localNowMs = nowMs + utcOffsetSeconds * MILLISECONDS_PER_SECOND;
+  const nextLocalMidnightMs =
+    (Math.floor(localNowMs / MILLISECONDS_PER_DAY) + 1) * MILLISECONDS_PER_DAY;
+  return nextLocalMidnightMs - localNowMs;
+}
+
 // Permite inyectar un fetcher para tests o para cambiar proveedor
 export type WeatherFetcher = (
   params: FetchWeatherProps,
@@ -184,7 +206,11 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
        */
       setAutoRefresh: (value) => {
         set({ autoRefresh: value });
-        if (value) get().scheduleAutoRefresh();
+        if (value) {
+          get().scheduleAutoRefresh();
+        } else {
+          clearAutoRefreshTimer();
+        }
       },
 
       /**
@@ -193,22 +219,35 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
        * cada vez que se llega a esa hora.
        */
       scheduleAutoRefresh: () => {
-        const { data, fetchParams } = get();
-        if (!data || !data.timezone || !fetchParams) return;
+        const { data, fetchParams, autoRefresh } = get();
+        if (!autoRefresh || !data || !fetchParams) return;
 
-        const now = new Date().toLocaleString("es-ES", {
-          timeZone: data.timezone,
-        });
-        const currentDate = new Date(now);
+        clearAutoRefreshTimer();
 
-        const midnight = new Date(currentDate);
-        midnight.setHours(24, 0, 0, 0); // Próxima medianoche
-        const timeToMidnight = midnight.getTime() - currentDate.getTime();
+        const offsetSeconds =
+          typeof data.utcOffsetSeconds === "number" &&
+          Number.isFinite(data.utcOffsetSeconds)
+            ? data.utcOffsetSeconds
+            : 0;
+        const delayMs = millisecondsUntilNextLocalMidnight(
+          Date.now(),
+          offsetSeconds,
+        );
 
-        setTimeout(async () => {
-          await get().fetchWeather(fetchParams);
-          get().scheduleAutoRefresh();
-        }, timeToMidnight);
+        autoRefreshTimer = setTimeout(async () => {
+          autoRefreshTimer = null;
+
+          const current = get();
+          if (!current.autoRefresh || !current.fetchParams) return;
+
+          set({ lastFetchTime: null });
+          await current.fetchWeather(current.fetchParams);
+
+          const pending = get();
+          if (pending.autoRefresh) {
+            pending.scheduleAutoRefresh();
+          }
+        }, delayMs);
       },
 
       /** Devuelve todos los datos meteorológicos */

@@ -29,7 +29,7 @@ export const useWeather = () => {
     if (store.autoRefresh && store.fetchParams) {
       store.scheduleAutoRefresh();
     }
-  }, [store.autoRefresh, store.fetchParams]);
+  }, [store.autoRefresh, store.fetchParams, store.data]);
 
   /**
    * Memoiza los datos y el estado para evitar renders innecesarios en React.
