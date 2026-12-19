@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project follows Semantic Versioning.
 
+## [1.2.1] - 2026-12-19
+
+### Cambiado
+
+- Se elimina un alias de import interno no usado (`@/`) y se limpia la configuración huérfana de resolución de paths (`tsc-alias` y `tscpaths.json`), sin cambios en la API pública.
+- Se exporta `./package.json` en `exports` del paquete para facilitar tooling.
+- Se normaliza el orden de las secciones del `CHANGELOG.md`.
+
+### Corregido
+
+- Se agregan los códigos WMO 96, 97 y 99 en `WMO_WEATHER_CODES` y `WeatherDescriptions`, evitando descripciones `undefined` para tormentas con granizo y tormenta fuerte.
+
 ## [1.2.0] - 2026-12-18
 
 ### Añadido
