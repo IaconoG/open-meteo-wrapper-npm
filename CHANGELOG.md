@@ -15,16 +15,24 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - `useWeather` usa selectores atómicos y recalcula `currentHour` al cambiar la hora local; `getCurrentHourWeather` acepta un parámetro opcional `nowMs`.
 - Se incluyen `docs/` y `CHANGELOG.md` en el paquete publicado y se añade el script `test:package` para verificar los exports runtime de `dist/index.esm.js` y `dist/index.cjs`.
 
+### Cambiado
+
+- El cliente mantiene `timeformat=unixtime` fijo (no expuesto) y `timezone: "America/Sao_Paulo"` como valor por defecto; los parámetros nuevos son opcionales y no rompen la API existente.
+
 ### Corregido
 
 - `repository.url` en `package.json` apunta al repositorio correcto para evitar advertencias de normalización al empaquetar.
 - Documentación sincronizada con la API real (`types.md`, `constants.md`, referencias de `fetchWeather`, `useWeather` y `useWeatherStore`, `usage.md` y `README.md`).
 
+## [1.1.1] - 2026-12-18
+
+### Añadido
+
+- `StructureWeatherData.utcOffsetSeconds`, `current.interval`, `*_units`, `utc_offset_seconds` y bloques opcionales en los tipos de respuesta crudos de la API.
+
 ### Cambiado
 
-- El cliente mantiene `timeformat=unixtime` fijo (no expuesto) y `timezone: "America/Sao_Paulo"` como valor por defecto; los parámetros nuevos son opcionales y no rompen la API existente.
-
-## [1.1.1] - 2026-12-18
+- `daily.day`, `sunrise`, `sunset`, `hour.hour` y `current.time` ahora representan los instantes absolutos correctos para la zona horaria solicitada; `daily.day` corresponde a la medianoche local (antes era medianoche UTC para fechas `YYYY-MM-DD`). Los consumidores que comparan estas fechas deben usar los instantes directamente.
 
 ### Corregido
 
@@ -35,14 +43,6 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - `DailyParams.Et0ReferenceEvapotranspiration` ahora envía `et0_fao_evapotranspiration` (el valor anterior era rechazado con HTTP 400).
 - Las respuestas de error de la API conservan `reason` en `FetchError.info`; los errores 429, 408, `TypeError` de red y los fallos del adaptador se clasifican de forma consistente, y el timer de timeout siempre se limpia.
 - Los bloques `hourly`/`daily` ausentes ya no lanzan excepciones en el adaptador.
-
-### Añadido
-
-- `StructureWeatherData.utcOffsetSeconds`, `current.interval`, `*_units`, `utc_offset_seconds` y bloques opcionales en los tipos de respuesta crudos de la API.
-
-### Cambiado
-
-- `daily.day`, `sunrise`, `sunset`, `hour.hour` y `current.time` ahora representan los instantes absolutos correctos para la zona horaria solicitada; `daily.day` corresponde a la medianoche local (antes era medianoche UTC para fechas `YYYY-MM-DD`). Los consumidores que comparan estas fechas deben usar los instantes directamente.
 
 ## [1.1.0] - 2026-06-25
 
