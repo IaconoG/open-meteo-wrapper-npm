@@ -29,6 +29,8 @@ export {
   WeatherQueryMode,
   MessageType,
   ErrorType,
+  UvRiskLevels,
+  WeatherDescriptions,
 } from "./types/weatherTypes";
 
 // Export types as type-only
@@ -47,6 +49,4 @@ export type {
   TextValue,
   WindData,
   UVData,
-  UvRiskLevels,
-  WeatherDescriptions,
 } from "./types/weatherTypes";
