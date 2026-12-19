@@ -126,6 +126,27 @@ describe("useWeather - hora actual y selectores", () => {
     expect(renders).toBe(initialRenders + 1);
   });
 
+  it("recalcula currentHour cuando llegan datos con offset despues de montar", () => {
+    jest.setSystemTime(new Date("2026-12-18T04:10:00.000Z"));
+    const hourNine = hourlyAt("2026-12-18T03:30:00.000Z", 9);
+    const hourTen = hourlyAt("2026-12-18T04:30:00.000Z", 10);
+
+    const { result } = renderHook(() => useWeather());
+    expect(result.current.currentHour).toBeNull();
+
+    jest.setSystemTime(new Date("2026-12-18T04:55:00.000Z"));
+    act(() => {
+      useWeatherStore.setState({
+        data: weatherAt([hourNine, hourTen], {
+          timezone: "Asia/Kolkata",
+          utcOffsetSeconds: 19800,
+        }),
+      });
+    });
+
+    expect(result.current.currentHour).toEqual(hourTen);
+  });
+
   it("el tick usa el offset de los datos para fracciones de hora", () => {
     jest.setSystemTime(new Date("2026-12-18T04:10:00.000Z"));
     const current = hourlyAt("2026-12-18T04:00:00.000Z", 28);

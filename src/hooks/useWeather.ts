@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useWeatherStore } from "../store/useWeatherStore";
 import { FetchWeatherProps } from "../types/weatherTypes";
@@ -55,8 +55,14 @@ export const useWeather = () => {
 
   const [now, setNow] = useState(() => Date.now());
   const utcOffsetSeconds = data?.utcOffsetSeconds;
+  const previousOffsetSecondsRef = useRef(utcOffsetSeconds);
 
   useEffect(() => {
+    if (previousOffsetSecondsRef.current !== utcOffsetSeconds) {
+      previousOffsetSecondsRef.current = utcOffsetSeconds;
+      setNow(Date.now());
+    }
+
     let timer: ReturnType<typeof setTimeout>;
 
     const scheduleNextHour = () => {
@@ -101,8 +107,7 @@ export const useWeather = () => {
   );
 
   /**
-   * Memoiza los datos y el estado para evitar renders innecesarios en React.
-   * Solo depende de los datos base del store para mayor eficiencia.
+   * Memoiza los datos, el estado y la hora actual para evitar renders innecesarios.
    */
   const memoizedData = useMemo(
     () => ({
