@@ -3,94 +3,148 @@
 Este documento describe los tipos utilizados en la API de clima, proporcionando estructura y contexto para cada uno de
 ellos.
 
+## Tipos de valores
+
+Los valores meteorológicos del modelo de dominio se representan con objetos que incluyen su unidad:
+
+```typescript
+export interface WeatherValue {
+  value: number;
+  unit: string;
+}
+
+export interface DateValue {
+  value: Date;
+  unit: string;
+}
+
+export interface TextValue {
+  value: string;
+  unit: string;
+}
+```
+
 ## Fetch Weather types
 
 ### FetchWeatherProps
 
-`FetchWeatherProps`: Objeto que contiene la latitud, longitud y los parámetros necesarios para obtener los datos
-meteorológicos. que contienen los parámetros necesarios para obtener los datos meteorológicos por hora. Por defecto es
-temperatura y código de tiempo meteorológico. |
+`FetchWeatherProps`: Unión discriminada por `mode` con los parámetros necesarios para obtener los datos
+meteorológicos.
 
 <!-- prettier-ignore-start -->
-| Propiedad      | Tipo               | Opcional | Descripción                                       |
-| -------------- | ------------------ | -------- |  ------------------------------------------------ |
-| `latitude`     | number             | No       | Latitud de la ubicación de la que se desean obtener los datos 
-meteorológicos.   |
-| `longitude`    | number             | No       | Longitud de la ubicación de la que se desean obtener los datos meteorológicos.  |
-| `hourly`       | HourlyParams[]     | Sí       | Arreglo de objetos [(`HourlyParams`)](#hourlyparams), contienen los parámetros para obtener los datos meteorológicos por hora. <br> - Por defecto es temperatura y código de tiempo meteorológico.                     |
-| `daily`        | DailyParams[]      | Sí       | Arreglo de objetos [(`DailyParams`)](#dailyparams), contienen los parámetros para obtener los datos meteorológicos diarios. <br> - Por defecto es temperatura máxima y mínima.                             |
-| `current`      | CurrentParams[]    | Sí       | Arreglo de objetos [(`CurrentParams`)](#currentparams), contienen los parámetros current que se desean solicitar. <br> - Por defecto es weather_code, temperature_2m, relative_humidity_2m y apparent_temperature. |
-| `timezone`     | string             | Sí       | Zona horaria de la ubicación. Por defecto es "America/Sao_Paulo".               |
-| `mode`         | WeatherQueryMode   | Sí       | Modo de consulta. Puede ser `forecast_length` o `time_interval`. <br> - Por defecto es `forecast_length`. |
-| `past_days`    | number             | Sí       | Número de días pasados para los que se desean obtener los datos meteorológicos. <br> - Válido en modo `forecast_length`. |
-| `forecast_days` | number            | Sí       | Número de días para los que se desean obtener el pronóstico meteorológico. <br> - Válido en modo `forecast_length`. |
-| `start_date`   | string             | Sí       | Fecha de inicio del intervalo en formato `YYYY-MM-DD`. <br> - Válido en modo `time_interval`. |
-| `end_date`     | string             | Sí       | Fecha de fin del intervalo en formato `YYYY-MM-DD`. <br> - Válido en modo `time_interval`. |
+| Propiedad | Tipo | Opcional | Descripción |
+| --------- | ---- | -------- | ----------- |
+| `latitude` | number | No | Latitud de la ubicación. |
+| `longitude` | number | No | Longitud de la ubicación. |
+| `hourly` | HourlyParams[] | Sí | Parámetros para los datos por hora. Por defecto `temperature_2m`, `weather_code`. |
+| `daily` | DailyParams[] | Sí | Parámetros para los datos diarios. Por defecto `temperature_2m_max`, `temperature_2m_min`. |
+| `current` | CurrentParams[] | Sí | Parámetros para el bloque `current`. Por defecto `weather_code`, `temperature_2m`, `relative_humidity_2m`, `apparent_temperature`. |
+| `timezone` | string | Sí | Zona horaria de la ubicación. Por defecto `America/Sao_Paulo`. |
+| `mode` | WeatherQueryMode | Sí | Modo de consulta: `forecast_length` o `time_interval`. Por defecto `forecast_length`. |
+| `models` | string[] | Sí | Identificadores de modelos de Open-Meteo a consultar. |
+| `cell_selection` | CellSelection | Sí | Preferencia de selección de celda: `land`, `sea` o `nearest`. |
+| `elevation` | number | Sí | Elevación usada para el downscaling estadístico. |
+| `temperature_unit` | TemperatureUnit | Sí | Unidad de temperatura: `celsius` o `fahrenheit`. |
+| `wind_speed_unit` | WindSpeedUnit | Sí | Unidad de velocidad del viento: `kmh`, `ms`, `mph` o `kn`. |
+| `precipitation_unit` | PrecipitationUnit | Sí | Unidad de precipitación: `mm` o `inch`. |
+| `past_days` | number | Sí | Días pasados a incluir (entero entre 0 y 92). Solo en modo `forecast_length`. |
+| `forecast_days` | number | Sí | Días de pronóstico a incluir (entero entre 0 y 16). Solo en modo `forecast_length`. |
+| `past_hours` | number | Sí | Horas pasadas a incluir (entero mayor que 0). Solo en modo `forecast_length`. |
+| `forecast_hours` | number | Sí | Horas de pronóstico a incluir (entero mayor que 0). Solo en modo `forecast_length`. |
+| `past_minutely_15` | number | Sí | Días de datos 15-minutales pasados (entero mayor que 0). Solo en modo `forecast_length`. |
+| `forecast_minutely_15` | number | Sí | Días de datos 15-minutales de pronóstico (entero mayor que 0). Solo en modo `forecast_length`. |
+| `start_date` | string | Requerido en `time_interval` | Fecha de inicio del intervalo en formato `YYYY-MM-DD`. |
+| `end_date` | string | Requerido en `time_interval` | Fecha de fin del intervalo en formato `YYYY-MM-DD`. |
+| `start_hour` | string | Sí | Inicio del intervalo por hora en formato `YYYY-MM-DDTHH:mm`. Solo en modo `time_interval`. |
+| `end_hour` | string | Sí | Fin del intervalo por hora en formato `YYYY-MM-DDTHH:mm`. Solo en modo `time_interval`. |
+| `start_minutely_15` | string | Sí | Inicio del intervalo 15-minutal en formato `YYYY-MM-DDTHH:mm`. Solo en modo `time_interval`. |
+| `end_minutely_15` | string | Sí | Fin del intervalo 15-minutal en formato `YYYY-MM-DDTHH:mm`. Solo en modo `time_interval`. |
 <!-- prettier-ignore-end -->
 
-> Nota: Ejemplo de `FetchWeatherProps` en la sección de [Ejemplo de `FetchWeatherProps`](#ejemplo-de-fetchweatherprops).
+`timeformat` no se expone como parámetro público: el cliente siempre envía `timeformat=unixtime` para que los
+timestamps sean instantes absolutos. La validación de rangos, fechas, horas y unidades devuelve un `FetchError` con
+`status: 400` sin realizar la solicitud HTTP.
 
-#### DailyParams
+Limites y formatos validados:
 
-`DailyParams`: Enum que contiene los parámetros necesarios para obtener los datos meteorológicos diarios.
+- `past_days`: entero entre 0 y 92.
+- `forecast_days`: entero entre 0 y 16.
+- `past_hours`, `forecast_hours`, `past_minutely_15`, `forecast_minutely_15`: enteros mayores que 0.
+- `start_date` y `end_date`: fechas `YYYY-MM-DD` existentes, con `start_date <= end_date`.
+- `start_hour`, `end_hour`, `start_minutely_15`, `end_minutely_15`: fechas y horas `YYYY-MM-DDTHH:mm` válidas, con
+  inicio no posterior al fin cuando ambos están presentes.
+- `cell_selection`, `temperature_unit`, `wind_speed_unit` y `precipitation_unit`: valores permitidos por sus tipos.
 
-- Por defectos los parámetros son `TemperatureMax` y `TemperatureMin`.
+### CellSelection y unidades
 
-| Propiedad                        | Descripción                                                         |
-| -------------------------------- | ------------------------------------------------------------------- |
-| `TemperatureMax`                 | Indica si se desea obtener la temperatura máxima del día.           |
-| `TemperatureMin`                 | Indica si se desea obtener la temperatura mínima del día.           |
-| `ApparentTemperatureMax`         | Indica si se desea obtener la sensación térmica máxima.             |
-| `ApparentTemperatureMin`         | Indica si se desea obtener la sensación térmica mínima.             |
-| `PrecipitationSum`               | Indica si se desea obtener la precipitación acumulada.              |
-| `RainSum`                        | Indica si se desea obtener la lluvia acumulada.                     |
-| `SnowfallSum`                    | Indica si se desea obtener la nieve acumulada.                      |
-| `PrecipitationHours`             | Indica si se desea obtener las horas con precipitación.             |
-| `WeatherCode`                    | Indica si se desea obtener el código meteorológico diario.          |
-| `Sunrise`                        | Indica si se desea obtener la hora de salida del sol.               |
-| `Sunset`                         | Indica si se desea obtener la hora de puesta del sol.               |
-| `DaylightDuration`               | Indica si se desea obtener la duración del día.                     |
-| `SunshineDuration`               | Indica si se desea obtener la duración del sol.                     |
-| `WindSpeed10mMax`                | Indica si se desea obtener la velocidad máxima del viento.          |
-| `WindGusts10mMax`                | Indica si se desea obtener las ráfagas máximas.                     |
-| `WindDirection10mDominant`       | Indica si se desea obtener la dirección dominante del viento.       |
-| `ShortwaveRadiationSum`          | Indica si se desea obtener la radiación de onda corta acumulada.    |
-| `Et0ReferenceEvapotranspiration` | Indica si se desea obtener la evapotranspiración de referencia.     |
-| `UvIndexMax`                     | Indica si se desea obtener el índice UV máximo.                     |
-| `UvIndexClearSkyMax`             | Indica si se desea obtener el índice UV máximo con cielo despejado. |
+```typescript
+export type CellSelection = "land" | "sea" | "nearest";
+export type TemperatureUnit = "celsius" | "fahrenheit";
+export type WindSpeedUnit = "kmh" | "ms" | "mph" | "kn";
+export type PrecipitationUnit = "mm" | "inch";
+```
 
-#### HourlyParams
+### DailyParams
 
-`HourlyParams`: Enum que contiene los parámetros necesarios para obtener los datos meteorológicos por hora.
+`DailyParams`: Enum con los parámetros disponibles para los datos diarios.
 
-- Por defectos los parámetros son `Temperature` y `WeatherCode`.
+- Por defecto: `TemperatureMax` y `TemperatureMin`.
 
-| Propiedad                  | Descripción                                                         |
-| -------------------------- | ------------------------------------------------------------------- |
-| `Temperature`              | Indica si se desea obtener la temperatura.                          |
-| `RelativeHumidity`         | Indica si se desea obtener la humedad relativa.                     |
-| `DewPoint`                 | Indica si se desea obtener el punto de rocío.                       |
-| `ApparentTemperature`      | Indica si se desea obtener la sensación térmica.                    |
-| `PrecipitationProbability` | Indica si se desea obtener la probabilidad de precipitación.        |
-| `Precipitation`            | Indica si se desea obtener la cantidad de precipitación.            |
-| `Rain`                     | Indica si se desea obtener la cantidad de lluvia.                   |
-| `Showers`                  | Indica si se desea obtener los chubascos.                           |
-| `Snowfall`                 | Indica si se desea obtener la cantidad de nieve.                    |
-| `SnowDepth`                | Indica si se desea obtener la cantidad de nieve acumulada.          |
-| `WeatherCode`              | Indica si se desea obtener el código de tiempo meteorológico.       |
-| `PressureMsl`              | Indica si se desea obtener la presión atmosférica al nivel del mar. |
-| `SurfacePressure`          | Indica si se desea obtener la presión superficial.                  |
-| `CloudCover`               | Indica si se desea obtener la cobertura de nubes.                   |
-| `Visibility`               | Indica si se desea obtener la visibilidad.                          |
-| `WindSpeed`                | Indica si se desea obtener la velocidad del viento.                 |
-| `WindDirection`            | Indica si se desea obtener la dirección del viento.                 |
-| `WindGusts`                | Indica si se desea obtener las ráfagas de viento.                   |
-| `UvIndex`                  | Indica si se desea obtener el índice UV.                            |
-| `IsDay`                    | Indica si se desea obtener si es de día o de noche.                 |
+| Propiedad                        | Descripción                           |
+| -------------------------------- | ------------------------------------- |
+| `TemperatureMax`                 | Temperatura máxima del día.           |
+| `TemperatureMin`                 | Temperatura mínima del día.           |
+| `ApparentTemperatureMax`         | Sensación térmica máxima.             |
+| `ApparentTemperatureMin`         | Sensación térmica mínima.             |
+| `PrecipitationSum`               | Precipitación acumulada.              |
+| `RainSum`                        | Lluvia acumulada.                     |
+| `SnowfallSum`                    | Nieve acumulada.                      |
+| `PrecipitationHours`             | Horas con precipitación.              |
+| `WeatherCode`                    | Código meteorológico diario.          |
+| `Sunrise`                        | Hora de salida del sol.               |
+| `Sunset`                         | Hora de puesta del sol.               |
+| `DaylightDuration`               | Duración del día.                     |
+| `SunshineDuration`               | Duración del sol.                     |
+| `WindSpeed10mMax`                | Velocidad máxima del viento.          |
+| `WindGusts10mMax`                | Ráfagas máximas.                      |
+| `WindDirection10mDominant`       | Dirección dominante del viento.       |
+| `ShortwaveRadiationSum`          | Radiación de onda corta acumulada.    |
+| `Et0ReferenceEvapotranspiration` | Evapotranspiración de referencia ET₀. |
+| `UvIndexMax`                     | Índice UV máximo.                     |
+| `UvIndexClearSkyMax`             | Índice UV máximo con cielo despejado. |
 
-#### CurrentParams
+### HourlyParams
 
-`CurrentParams`: Enum que contiene los parámetros disponibles para el bloque `current`.
+`HourlyParams`: Enum con los parámetros disponibles para los datos por hora.
+
+- Por defecto: `Temperature` y `WeatherCode`.
+
+| Propiedad                  | Descripción                           |
+| -------------------------- | ------------------------------------- |
+| `Temperature`              | Temperatura.                          |
+| `RelativeHumidity`         | Humedad relativa.                     |
+| `DewPoint`                 | Punto de rocío.                       |
+| `ApparentTemperature`      | Sensación térmica.                    |
+| `PrecipitationProbability` | Probabilidad de precipitación.        |
+| `Precipitation`            | Cantidad de precipitación.            |
+| `Rain`                     | Cantidad de lluvia.                   |
+| `Showers`                  | Chubascos.                            |
+| `Snowfall`                 | Cantidad de nieve.                    |
+| `SnowDepth`                | Profundidad de nieve.                 |
+| `WeatherCode`              | Código meteorológico.                 |
+| `PressureMsl`              | Presión atmosférica al nivel del mar. |
+| `SurfacePressure`          | Presión superficial.                  |
+| `CloudCover`               | Cobertura de nubes.                   |
+| `Visibility`               | Visibilidad.                          |
+| `WindSpeed`                | Velocidad del viento.                 |
+| `WindDirection`            | Dirección del viento.                 |
+| `WindGusts`                | Ráfagas de viento.                    |
+| `UvIndex`                  | Índice UV.                            |
+| `IsDay`                    | Indica si es de día o de noche.       |
+
+### CurrentParams
+
+`CurrentParams`: Enum con los parámetros disponibles para el bloque `current`.
 
 | Propiedad             | Descripción                      |
 | --------------------- | -------------------------------- |
@@ -125,90 +179,137 @@ meteorológicos.   |
 | `utcOffsetSeconds` | number             | Sí       | Offset fijo en segundos usado por la API para agrupar los días locales.                   |
 | `current`          | CurrentWeatherData | Sí       | Bloque de datos current devuelto por la API Open-Meteo.                                   |
 | `currentDay`       | DailyWeatherData   | No       | Datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) del día actual.              |
-| `pastDay`          | DailyWeatherData[] | No       | Arreglos de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) de días pasados. |
-| `forecast`         | DailyWeatherData[] | No       | Arreglos de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) del pronóstico.  |
+| `pastDay`          | DailyWeatherData[] | No       | Arreglo de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) de días pasados.  |
+| `forecast`         | DailyWeatherData[] | No       | Arreglo de datos meteorológicos [`DailyWeatherData`](#dailyweatherdata) del pronóstico.   |
 <!-- prettier-ignore-end -->
 
-> Nota: Los campos de fecha (`day`, `hour`, `sunrise`, `sunset`, `current.time`) son instantes absolutos (`Date`) coherentes con la `timezone` solicitada; `day` corresponde a la medianoche local.
+> Nota: Los campos de fecha (`day`, `hour`, `sunrise`, `sunset`, `current.time`) son instantes absolutos (`Date`)
+> coherentes con la `timezone` solicitada; `day` corresponde a la medianoche local.
 >
-> Nota: Ejemplo de `StructureWeatherData` en la sección de
-> [Ejemplo de `StructureWeatherData`](#ejemplo-de-structureweatherdata).
+> Nota: En modo `time_interval`, `currentDay` corresponde al primer día del intervalo, `forecast` al resto de los días
+> y `pastDay` queda vacío. Ver el ejemplo de uso en el [README](../README.md#-uso-rápido).
 
 #### DailyWeatherData
 
 `DailyWeatherData`: Objeto que contiene los datos meteorológicos diarios.
 
-| Propiedad                  | Tipo                                | Opcional | Descripción                                                   |
-| -------------------------- | ----------------------------------- | -------- | ------------------------------------------------------------- |
-| `day`                      | Metric<Date, "iso8601">             | Sí       | Objeto que contiene la fecha del día.                         |
-| `hourly`                   | HourlyWeatherData[]                 | Sí       | Arreglo de datos meteorológicos `HourlyWeatherData` por hora. |
-| `temperatureMax`           | Metric<number, "ºC">                | Sí       | Objeto que contiene la temperatura máxima del día.            |
-| `temperatureMin`           | Metric<number, "ºC">                | Sí       | Objeto que contiene la temperatura mínima del día.            |
-| `sunrise`                  | Metric<Date, "iso8601">             | Sí       | Objeto que contiene la hora de salida del sol.                |
-| `sunset`                   | Metric<Date, "iso8601">             | Sí       | Objeto que contiene la hora de puesta del sol.                |
-| `daylightDuration`         | Metric<number, "minutes">           | Sí       | Objeto que contiene la duración del día.                      |
-| `sunshineDuration`         | Metric<number, "hours">             | Sí       | Objeto que contiene la duración del sol.                      |
-| `weatherCode`              | Metric<number, "wmo code">          | Sí       | Código meteorológico diario.                                  |
-| `weatherDescription`       | Metric<WeatherDescriptions, "text"> | Sí       | Descripción del estado del tiempo.                            |
-| `windSpeed10mMax`          | Metric<number, "km/h">              | Sí       | Velocidad máxima del viento.                                  |
-| `windGusts10mMax`          | Metric<number, "km/h">              | Sí       | Ráfagas máximas del viento.                                   |
-| `windDirection10mDominant` | Metric<number, "°">                 | Sí       | Dirección dominante del viento.                               |
+| Propiedad                        | Tipo                | Opcional | Descripción                                         |
+| -------------------------------- | ------------------- | -------- | --------------------------------------------------- |
+| `day`                            | DateValue           | Sí       | Fecha del día (medianoche local, unidad `iso8601`). |
+| `hourly`                         | HourlyWeatherData[] | Sí       | Arreglo de datos meteorológicos por hora del día.   |
+| `temperatureMax`                 | WeatherValue        | Sí       | Temperatura máxima del día (`ºC`).                  |
+| `temperatureMin`                 | WeatherValue        | Sí       | Temperatura mínima del día (`ºC`).                  |
+| `apparentTemperatureMax`         | WeatherValue        | Sí       | Sensación térmica máxima (`ºC`).                    |
+| `apparentTemperatureMin`         | WeatherValue        | Sí       | Sensación térmica mínima (`ºC`).                    |
+| `precipitationSum`               | WeatherValue        | Sí       | Precipitación acumulada (`mm`).                     |
+| `rainSum`                        | WeatherValue        | Sí       | Lluvia acumulada (`mm`).                            |
+| `snowfallSum`                    | WeatherValue        | Sí       | Nieve acumulada (`cm`).                             |
+| `precipitationHours`             | WeatherValue        | Sí       | Horas con precipitación (`h`).                      |
+| `weatherCode`                    | WeatherValue        | Sí       | Código meteorológico diario (`wmo code`).           |
+| `weatherDescription`             | TextValue           | Sí       | Descripción del estado del tiempo (`text`).         |
+| `sunrise`                        | DateValue           | Sí       | Hora de salida del sol (`iso8601`).                 |
+| `sunset`                         | DateValue           | Sí       | Hora de puesta del sol (`iso8601`).                 |
+| `daylightDuration`               | WeatherValue        | Sí       | Duración del día en horas (`h`).                    |
+| `sunshineDuration`               | WeatherValue        | Sí       | Duración del sol en horas (`h`).                    |
+| `windSpeed10mMax`                | WeatherValue        | Sí       | Velocidad máxima del viento (`km/h`).               |
+| `windGusts10mMax`                | WeatherValue        | Sí       | Ráfagas máximas (`km/h`).                           |
+| `windDirection10mDominant`       | WeatherValue        | Sí       | Dirección dominante del viento (`°`).               |
+| `shortwaveRadiationSum`          | WeatherValue        | Sí       | Radiación de onda corta acumulada (`MJ/m²`).        |
+| `et0ReferenceEvapotranspiration` | WeatherValue        | Sí       | Evapotranspiración de referencia (`mm`).            |
+| `uvIndexMax`                     | WeatherValue        | Sí       | Índice UV máximo (`index`).                         |
+| `uvIndexClearSkyMax`             | WeatherValue        | Sí       | Índice UV máximo con cielo despejado (`index`).     |
 
 ##### HourlyWeatherData
 
 `HourlyWeatherData`: Objeto que contiene los datos meteorológicos por hora.
 
-<!-- prettier-ignore-start -->
-| Propiedad                  | Tipo                                | Opcional | Descripción                                                   |
-| -------------------------- | ----------------------------------- | -------- | ------------------------------------------------------------- |
-| `hour`                     | Metric<Date, "iso8601">             | Sí       | Objeto que contiene la fecha y hora.                          |
-| `temperature`              | Metric<number, "ºC">                | Sí       | Objeto que contiene la temperatura.                           |
-| `weatherCode`              | Metric<number, "wmo code">          | Sí       | Objeto que contiene el código de tiempo meteorológico, según el código WMO.      |
-| `weatherDescriptions`      | Metric<WeatherDescriptions, "text"> | Sí       | Objeto que contiene la descripción del tiempo meteorológico según el código WMO. |
-| `relativeHumidity`         | Metric<number, "%">                 | Sí       | Objeto que contiene la humedad relativa.                      |
-| `dewPoint`                 | Metric<number, "ºC">                | Sí       | Objeto que contiene el punto de rocío.                        |
-| `apparentTemperature`      | Metric<number, "ºC">                | Sí       | Objeto que contiene la sensación térmica.                     |
-| `precipitationProbability` | Metric<number, "%">                 | Sí       | Objeto que contiene la probabilidad de precipitación.         |
-| `precipitation`            | Metric<number, "mm">                | Sí       | Objeto que contiene la cantidad de precipitación.             |
-| `rain`                     | Metric<number, "mm">                | Sí       | Objeto que contiene la cantidad de lluvia.                    |
-| `snowfall`                 | Metric<number, "cm">                | Sí       | Objeto que contiene la cantidad de nieve.                     |
-| `snowDepth`                | Metric<number, "cm">                | Sí       | Objeto que contiene la cantidad de nieve acumulada.           |
-| `pressureMsl`              | Metric<number, "hPa">               | Sí       | Objeto que contiene la presión atmosférica al nivel del mar.  |
-| `cloudCover`               | Metric<number, "%">                 | Sí       | Objeto que contiene la cobertura de nubes.                    |
-| `visibility`               | Metric<number, "km">                | Sí       | Objeto que contiene la visibilidad.                           |
-| `wind`                     | WindDataMetric                      | Sí       | Objeto que contiene la velocidad y dirección del viento.      |
-| `uv`                       | UVDataMetric                        | Sí       | Objeto que contiene el índice UV.                             |
-| `isDay`                    | Metric<boolean, "">                 | Sí       | Objeto que contiene si es de día o de noche.                  |
-<!-- prettier-ignore-end -->
+| Propiedad                  | Tipo         | Opcional | Descripción                                          |
+| -------------------------- | ------------ | -------- | ---------------------------------------------------- |
+| `hour`                     | DateValue    | Sí       | Fecha y hora (`iso8601`).                            |
+| `temperature`              | WeatherValue | Sí       | Temperatura (`ºC`).                                  |
+| `relativeHumidity`         | WeatherValue | Sí       | Humedad relativa (`%`).                              |
+| `dewPoint`                 | WeatherValue | Sí       | Punto de rocío (`ºC`).                               |
+| `apparentTemperature`      | WeatherValue | Sí       | Sensación térmica (`ºC`).                            |
+| `precipitationProbability` | WeatherValue | Sí       | Probabilidad de precipitación (`%`).                 |
+| `precipitation`            | WeatherValue | Sí       | Precipitación (`mm`).                                |
+| `rain`                     | WeatherValue | Sí       | Lluvia (`mm`).                                       |
+| `showers`                  | WeatherValue | Sí       | Chubascos (`mm`).                                    |
+| `snowfall`                 | WeatherValue | Sí       | Nieve (`cm`).                                        |
+| `snowDepth`                | WeatherValue | Sí       | Profundidad de nieve (`m`).                          |
+| `weatherCode`              | WeatherValue | Sí       | Código meteorológico (`wmo code`).                   |
+| `weatherDescription`       | TextValue    | Sí       | Descripción del tiempo según el código WMO (`text`). |
+| `pressureMsl`              | WeatherValue | Sí       | Presión al nivel del mar (`hPa`).                    |
+| `surfacePressure`          | WeatherValue | Sí       | Presión superficial (`hPa`).                         |
+| `cloudCover`               | WeatherValue | Sí       | Cobertura de nubes (`%`).                            |
+| `visibility`               | WeatherValue | Sí       | Visibilidad (`km`).                                  |
+| `wind`                     | WindData     | Sí       | Velocidad y dirección del viento.                    |
+| `windGusts`                | WeatherValue | Sí       | Ráfagas de viento (`km/h`).                          |
+| `uv`                       | UVData       | Sí       | Índice UV, nivel de riesgo y descripción.            |
+| `isDay`                    | WeatherValue | Sí       | Indicador de día/noche (`flag`).                     |
 
 #### CurrentWeatherData
 
 `CurrentWeatherData`: Objeto que contiene los datos actuales devueltos por Open-Meteo.
 
-| Propiedad             | Tipo                                | Opcional | Descripción                               |
-| --------------------- | ----------------------------------- | -------- | ----------------------------------------- |
-| `time`                | Metric<Date, "iso8601">             | Sí       | Momento de referencia del bloque current. |
-| `weatherCode`         | Metric<number, "wmo code">          | Sí       | Código meteorológico actual.              |
-| `weatherDescription`  | Metric<WeatherDescriptions, "text"> | Sí       | Descripción del tiempo actual.            |
-| `windSpeed`           | Metric<number, "km/h">              | Sí       | Velocidad del viento.                     |
-| `windDirection`       | Metric<number, "°">                 | Sí       | Dirección del viento.                     |
-| `windGusts`           | Metric<number, "km/h">              | Sí       | Ráfagas de viento.                        |
-| `cloudCover`          | Metric<number, "%">                 | Sí       | Cobertura nubosa.                         |
-| `temperature`         | Metric<number, "ºC">                | Sí       | Temperatura actual.                       |
-| `relativeHumidity`    | Metric<number, "%">                 | Sí       | Humedad relativa.                         |
-| `apparentTemperature` | Metric<number, "ºC">                | Sí       | Sensación térmica.                        |
-| `isDay`               | Metric<number, "flag">              | Sí       | Día o noche.                              |
-| `precipitation`       | Metric<number, "mm">                | Sí       | Precipitación actual.                     |
-| `rain`                | Metric<number, "mm">                | Sí       | Lluvia actual.                            |
-| `snowfall`            | Metric<number, "cm">                | Sí       | Nieve actual.                             |
-| `showers`             | Metric<number, "mm">                | Sí       | Chubascos actuales.                       |
-| `surfacePressure`     | Metric<number, "hPa">               | Sí       | Presión superficial.                      |
-| `pressureMsl`         | Metric<number, "hPa">               | Sí       | Presión al nivel del mar.                 |
+| Propiedad             | Tipo         | Opcional | Descripción                               |
+| --------------------- | ------------ | -------- | ----------------------------------------- |
+| `time`                | DateValue    | Sí       | Momento de referencia del bloque current. |
+| `weatherCode`         | WeatherValue | Sí       | Código meteorológico actual.              |
+| `weatherDescription`  | TextValue    | Sí       | Descripción del tiempo actual.            |
+| `windSpeed`           | WeatherValue | Sí       | Velocidad del viento (`km/h`).            |
+| `windDirection`       | WeatherValue | Sí       | Dirección del viento (`°`).               |
+| `windGusts`           | WeatherValue | Sí       | Ráfagas de viento (`km/h`).               |
+| `cloudCover`          | WeatherValue | Sí       | Cobertura nubosa (`%`).                   |
+| `temperature`         | WeatherValue | Sí       | Temperatura actual (`ºC`).                |
+| `relativeHumidity`    | WeatherValue | Sí       | Humedad relativa (`%`).                   |
+| `apparentTemperature` | WeatherValue | Sí       | Sensación térmica (`ºC`).                 |
+| `isDay`               | WeatherValue | Sí       | Día o noche (`flag`).                     |
+| `precipitation`       | WeatherValue | Sí       | Precipitación actual (`mm`).              |
+| `rain`                | WeatherValue | Sí       | Lluvia actual (`mm`).                     |
+| `snowfall`            | WeatherValue | Sí       | Nieve actual (`cm`).                      |
+| `showers`             | WeatherValue | Sí       | Chubascos actuales (`mm`).                |
+| `surfacePressure`     | WeatherValue | Sí       | Presión superficial (`hPa`).              |
+| `pressureMsl`         | WeatherValue | Sí       | Presión al nivel del mar (`hPa`).         |
+
+#### WindData
+
+`WindData`: Objeto que contiene la velocidad y dirección del viento.
+
+```typescript
+export interface WindData {
+  speed: WeatherValue;
+  direction?: WeatherValue;
+}
+```
+
+| Propiedad   | Tipo         | Opcional | Descripción                           |
+| ----------- | ------------ | -------- | ------------------------------------- |
+| `speed`     | WeatherValue | No       | Velocidad del viento (`km/h`).        |
+| `direction` | WeatherValue | Sí       | Dirección del viento en grados (`°`). |
+
+#### UVData
+
+`UVData`: Objeto que contiene el índice UV y su nivel de riesgo.
+
+```typescript
+export interface UVData {
+  value: number;
+  riskLevel: UvRiskLevels;
+  description: string;
+  unit: string;
+}
+```
+
+| Propiedad     | Tipo         | Opcional | Descripción                            |
+| ------------- | ------------ | -------- | -------------------------------------- |
+| `value`       | number       | No       | Valor del índice UV.                   |
+| `riskLevel`   | UvRiskLevels | No       | Nivel de riesgo asociado al índice UV. |
+| `description` | string       | No       | Descripción del riesgo del índice UV.  |
+| `unit`        | string       | No       | Unidad del índice UV (`index`).        |
 
 #### WeatherDescriptions
 
-`WeatherDescriptions`: Enum que contiene las descripciones del tiempo meteorológico según el código WMO. Relación entre
-códigos WMO y su descripción meteorológica correspondiente. WMO Weather interpretation codes (WW)
+`WeatherDescriptions`: Enum que contiene las descripciones del tiempo meteorológico según el código WMO.
 
 ```typescript
 export enum WeatherDescriptions {
@@ -232,43 +333,16 @@ export enum WeatherDescriptions {
   snowfall_moderate = "Nevada moderada",
   snowfall_heavy = "Nevada intensa",
   snow_grains = "Precipitación de granos de nieve",
-  rain_showers_slight = "Chubascos  ligera",
-  rain_showers_moderate = "Chubascos  moderada",
-  rain_showers_violent = "Chubascos  Violentos",
-  snow_showers_slight = "Chubascos de nieve ligera",
-  snow_showers_heavy = "Chubascos de nieve intensa",
+  rain_showers_slight = "Chubascos ligeros",
+  rain_showers_moderate = "Chubascos moderados",
+  rain_showers_violent = "Chubascos violentos",
+  snow_showers_slight = "Chubascos de nieve ligeros",
+  snow_showers_heavy = "Chubascos de nieve intensos",
   thunderstorm = "Tormenta",
 }
 ```
 
-#### WindDataMetric
-
-`WindDataMetric`: Objeto que contiene la velocidad y dirección del viento.
-
-| Propiedad   | Tipo                      | Opcional | Descripción                                  |
-| ----------- | ------------------------- | -------- | -------------------------------------------- |
-| `speed`     | Metric<number, "km/h">    | No       | Objeto que contiene la velocidad del viento. |
-| `direction` | Metric<string, "compass"> | No       | Objeto que contiene la dirección del viento. |
-
-```typescript
-export interface WindDataMetric {
-  speed: NumericMetric<"km/h">;
-  direction?: NumericMetric<"º">;
-}
-```
-
-#### UVDataMetric
-
-`UVDataMetric`: Objeto que contiene el índice UV.
-
-| Propiedad     | Tipo         | Opcional | Descripción                                   |
-| ------------- | ------------ | -------- | --------------------------------------------- |
-| `value`       | number       | No       | Valor del índice UV.                          |
-| `riskLevel`   | string       | No       | Nivel de riesgo asociado al índice UV.        |
-| `description` | UvRiskLevels | No       | Descripción del riesgo asociado al índice UV. |
-| `unit`        | string       | No       | Unidad del índice UV.                         |
-
-##### UvRiskLevels
+#### UvRiskLevels
 
 `UvRiskLevels`: Enum que contiene los niveles de riesgo asociados al índice UV.
 
@@ -328,8 +402,9 @@ const exampleFetchWeatherProps: FetchWeatherProps = {
     DailyParams.DaylightDuration,
   ],
   timezone: "America/New_York",
-  pastDays: 2,
-  forecastDays: 7,
+  mode: WeatherQueryMode.ForecastLength,
+  past_days: 2,
+  forecast_days: 7,
 };
 ```
 
@@ -340,6 +415,7 @@ const exampleWeatherData: StructureWeatherData = {
   latitude: 40.7128,
   longitude: -74.006,
   timezone: "America/New_York",
+  utcOffsetSeconds: -18000,
   currentDay: {
     day: {
       value: new Date(),
@@ -364,8 +440,29 @@ const exampleWeatherData: StructureWeatherData = {
           unit: "ºC",
         },
         weatherCode: {
-          value: 100,
+          value: 0,
           unit: "wmo code",
+        },
+        weatherDescription: {
+          value: WeatherDescriptions.clear_sky,
+          unit: "text",
+        },
+        wind: {
+          speed: {
+            value: 8,
+            unit: "km/h",
+          },
+          direction: {
+            value: 180,
+            unit: "°",
+          },
+        },
+        uv: {
+          value: 5,
+          riskLevel: UvRiskLevels.MODERATE,
+          description:
+            "Busca sombra durante las horas del mediodía. Ponte una remera, utiliza protector solar y un sombrero.",
+          unit: "index",
         },
       },
     ],
@@ -395,29 +492,12 @@ const exampleWeatherData: StructureWeatherData = {
             unit: "ºC",
           },
           weatherCode: {
-            value: 101,
+            value: 2,
             unit: "wmo code",
           },
-          uv: {
-            value: 5,
-            riskLevel: "Moderado",
-            description:
-              "Riesgo moderado de daño por exposición al sol sin protección.",
+          weatherDescription: {
+            value: WeatherDescriptions.partly_cloudy,
             unit: "text",
-          },
-          weatherDescriptions: {
-            value: "Cielo despejado",
-            unit: "text",
-          },
-          wind: {
-            speed: {
-              value: 8,
-              unit: "km/h",
-            },
-            direction: {
-              value: "N",
-              unit: "compass",
-            },
           },
         },
       ],
@@ -448,26 +528,12 @@ const exampleWeatherData: StructureWeatherData = {
             unit: "ºC",
           },
           weatherCode: {
-            value: 102,
+            value: 1,
             unit: "wmo code",
           },
-          uvIndex: {
-            value: 6,
-            unit: "index",
-          },
-          weatherDescriptions: {
-            value: "Cielo despejado",
+          weatherDescription: {
+            value: WeatherDescriptions.mainly_clear,
             unit: "text",
-          },
-          wind: {
-            speed: {
-              value: 12,
-              unit: "km/h",
-            },
-            direction: {
-              value: "NE",
-              unit: "compass",
-            },
           },
         },
       ],

@@ -1,5 +1,85 @@
 # Guía de Actualización
 
+## v1.1.1 → v1.2.0
+
+### ¿Qué cambió?
+
+v1.2.0 es una versión **no breaking** con nuevas capacidades y mejoras internas:
+
+- `UvRiskLevels` y `WeatherDescriptions` ahora se exportan como **valores reales en runtime** (además de sus tipos). También se exportan los tipos `CellSelection`, `TemperatureUnit`, `WindSpeedUnit` y `PrecipitationUnit`.
+- `fetchWeather` acepta parámetros opcionales adicionales: `models`, `cell_selection`, `elevation`, `temperature_unit`, `wind_speed_unit`, `precipitation_unit`, `past_hours`, `forecast_hours`, `past_minutely_15`, `forecast_minutely_15`, `start_hour`, `end_hour`, `start_minutely_15` y `end_minutely_15`.
+- Los parámetros exclusivos de cada modo están tipados con `never` en el modo opuesto (`forecast_length` vs `time_interval`).
+- Antes de llamar a la API se validan rangos, fechas, horas, unidades, `cell_selection`, `elevation` y `models`. Un parámetro inválido devuelve un `FetchError` con `status: 400`, `type: "warning"` y `errorType: "api_error"` sin realizar la petición HTTP.
+- `useWeather` usa selectores atómicos (evita re-renders por cambios no seleccionados del store) y recalcula `currentHour` en cada cambio de hora local.
+- `getCurrentHourWeather` acepta un instante de referencia opcional `nowMs`.
+- La documentación (`docs/` y `CHANGELOG.md`) se incluye en el paquete publicado.
+
+### ¿Requiere cambios en mi código?
+
+No. Los valores por defecto se mantienen (`timezone: "America/Sao_Paulo"`, `timeformat=unixtime` fijo y los mismos parámetros `hourly`/`daily`/`current` predeterminados). Puedes actualizar sin modificar tu código:
+
+```bash
+npm install @i-giann/open-meteo-wrapper@latest
+```
+
+Si deseas aprovechar las novedades, puedes usar los nuevos parámetros y enums:
+
+```typescript
+import {
+  fetchWeather,
+  WeatherQueryMode,
+  WeatherDescriptions,
+  HourlyParams,
+} from "@i-giann/open-meteo-wrapper";
+
+const result = await fetchWeather({
+  latitude: 40.7128,
+  longitude: -74.006,
+  mode: WeatherQueryMode.ForecastLength,
+  hourly: [HourlyParams.Temperature, HourlyParams.WeatherCode],
+  forecast_hours: 12,
+  models: ["ecmwf_ifs025"],
+  cell_selection: "nearest",
+  elevation: 120,
+  temperature_unit: "fahrenheit",
+  wind_speed_unit: "mph",
+  precipitation_unit: "inch",
+});
+
+if ("error" in result) {
+  console.error(result.error);
+} else {
+  console.log(WeatherDescriptions.clear_sky);
+  console.log(result);
+}
+```
+
+### Ejemplo de validación
+
+```typescript
+const result = await fetchWeather({
+  latitude: 40.7128,
+  longitude: -74.006,
+  past_days: 93, // fuera del rango 0-92
+});
+
+if ("error" in result) {
+  // status: 400, type: "warning", errorType: "api_error"
+  console.error(result.error, result.info);
+}
+```
+
+### Compatibilidad
+
+| Aspecto                              | v1.1.1 | v1.2.0 |
+| ------------------------------------ | ------ | ------ |
+| **API existente (`fetchWeather`)**   | ✅     | ✅     |
+| **Valores por defecto**              | ✅     | ✅     |
+| **Nuevos parámetros opcionales**     | ❌     | ✅     |
+| **Enums UV/WMO en runtime**          | ❌     | ✅     |
+| **`currentHour` en cambios de hora** | ❌     | ✅     |
+| **Docs incluidas en el paquete**     | ❌     | ✅     |
+
 ## v1.0.0 → v1.0.1
 
 ### ¿Qué cambió?

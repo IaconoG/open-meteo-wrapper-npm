@@ -42,7 +42,7 @@ El store `useWeatherStore` proporciona las siguientes acciones para interactuar 
 | `getCurrentDayWeather`  | `() => DailyWeatherData \| null`               | Obtiene los datos meteorológicos del día actual. |
 | `getPastDayWeather`     | `() => DailyWeatherData[] \| null`             | Obtiene los datos meteorológicos de días pasados. |
 | `getForecastWeather`    | `() => DailyWeatherData[] \| null`             | Obtiene los datos meteorológicos del pronóstico. |
-| `getCurrentHourWeather` | `() => HourlyWeatherData \| null`              | Obtiene los datos meteorológicos de la hora actual. |
+| `getCurrentHourWeather` | `(nowMs?: number) => HourlyWeatherData \| null` | Obtiene los datos meteorológicos de la hora actual. |
 <!-- prettier-ignore-end -->
 
 #### `fetchWeather`
@@ -241,16 +241,16 @@ getForecastWeather: () => get().data?.forecast || null,
 
 #### `getCurrentHourWeather`
 
-La acción `getCurrentHourWeather` obtiene los datos meteorológicos de la hora actual. Devuelve un objeto `HourlyWeatherData` con los datos de la hora actual o `null` si no hay datos disponibles. Compara la hora local en la zona horaria de los datos usando aritmética de epoch con `data.utcOffsetSeconds`; si el offset no está presente, obtiene la hora local mediante `Intl.DateTimeFormat` con `data.timezone` (y usa componentes locales del runtime si la zona es inválida).
+La acción `getCurrentHourWeather` obtiene los datos meteorológicos de la hora actual. Devuelve un objeto `HourlyWeatherData` con los datos de la hora actual o `null` si no hay datos disponibles. Recibe un parámetro opcional `nowMs` con el instante de referencia en milisegundos (por defecto `Date.now()`), que `useWeather` utiliza para recalcular la hora actual en cada cambio de hora local. Compara la hora local en la zona horaria de los datos usando aritmética de epoch con `data.utcOffsetSeconds`; si el offset no está presente, obtiene la hora local mediante `Intl.DateTimeFormat` con `data.timezone` (y usa componentes locales del runtime si la zona es inválida).
 
 ```typescript
-getCurrentHourWeather() {
+getCurrentHourWeather(nowMs = Date.now()) {
   const { data } = get();
   const hourly = data?.currentDay?.hourly;
   if (!data || !hourly) return null;
 
   const currentHourKey = getLocalHourKey(
-    Date.now(),
+    nowMs,
     data.utcOffsetSeconds,
     data.timezone,
   );
