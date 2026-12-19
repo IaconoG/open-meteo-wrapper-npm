@@ -1,6 +1,24 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useWeatherStore } from "../store/useWeatherStore";
 import { FetchWeatherProps } from "../types/weatherTypes";
+
+const MILLISECONDS_PER_HOUR = 60 * 60 * 1000;
+
+function millisecondsUntilNextLocalHour(
+  nowMs: number,
+  utcOffsetSeconds?: number,
+): number {
+  const offsetMs =
+    typeof utcOffsetSeconds === "number" && Number.isFinite(utcOffsetSeconds)
+      ? utcOffsetSeconds * 1000
+      : 0;
+  const localNowMs = nowMs + offsetMs;
+  const elapsedInHour =
+    ((localNowMs % MILLISECONDS_PER_HOUR) + MILLISECONDS_PER_HOUR) %
+    MILLISECONDS_PER_HOUR;
+  return MILLISECONDS_PER_HOUR - elapsedInHour;
+}
 
 /**
  * Hook personalizado para el manejo de los datos meteorológicos.
@@ -9,7 +27,53 @@ import { FetchWeatherProps } from "../types/weatherTypes";
  * @returns {object} Datos meteorológicos, estado y acciones.
  */
 export const useWeather = () => {
-  const store = useWeatherStore();
+  const {
+    data,
+    loading,
+    error,
+    autoRefresh,
+    fetchParams,
+    fetchWeather: fetchWeatherAction,
+    setAutoRefresh,
+    clearError,
+    scheduleAutoRefresh,
+    getCurrentHourWeather,
+  } = useWeatherStore(
+    useShallow((state) => ({
+      data: state.data,
+      loading: state.loading,
+      error: state.error,
+      autoRefresh: state.autoRefresh,
+      fetchParams: state.fetchParams,
+      fetchWeather: state.fetchWeather,
+      setAutoRefresh: state.setAutoRefresh,
+      clearError: state.clearError,
+      scheduleAutoRefresh: state.scheduleAutoRefresh,
+      getCurrentHourWeather: state.getCurrentHourWeather,
+    })),
+  );
+
+  const [now, setNow] = useState(() => Date.now());
+  const utcOffsetSeconds = data?.utcOffsetSeconds;
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+
+    const scheduleNextHour = () => {
+      const currentNow = Date.now();
+      timer = setTimeout(
+        () => {
+          setNow(Date.now());
+          scheduleNextHour();
+        },
+        millisecondsUntilNextLocalHour(currentNow, utcOffsetSeconds),
+      );
+    };
+
+    scheduleNextHour();
+
+    return () => clearTimeout(timer);
+  }, [utcOffsetSeconds]);
 
   /**
    * Acción para solicitar datos meteorológicos con los parámetros dados.
@@ -17,19 +81,24 @@ export const useWeather = () => {
    */
   const fetchWeather = useCallback(
     async (params: FetchWeatherProps) => {
-      await store.fetchWeather(params);
+      await fetchWeatherAction(params);
     },
-    [store.fetchWeather],
+    [fetchWeatherAction],
   );
 
   /**
    * Inicializa la actualización automática al montar el componente si está activa.
    */
   useEffect(() => {
-    if (store.autoRefresh && store.fetchParams) {
-      store.scheduleAutoRefresh();
+    if (autoRefresh && fetchParams) {
+      scheduleAutoRefresh();
     }
-  }, [store.autoRefresh, store.fetchParams, store.data]);
+  }, [autoRefresh, fetchParams, data, scheduleAutoRefresh]);
+
+  const currentHour = useMemo(
+    () => getCurrentHourWeather(now),
+    [getCurrentHourWeather, now, data],
+  );
 
   /**
    * Memoiza los datos y el estado para evitar renders innecesarios en React.
@@ -38,17 +107,17 @@ export const useWeather = () => {
   const memoizedData = useMemo(
     () => ({
       // Datos meteorológicos principales
-      data: store.data,
-      currentDay: store.data?.currentDay || null,
-      pastDays: store.data?.pastDay || null,
-      forecast: store.data?.forecast || null,
-      currentHour: store.getCurrentHourWeather(),
+      data,
+      currentDay: data?.currentDay || null,
+      pastDays: data?.pastDay || null,
+      forecast: data?.forecast || null,
+      currentHour,
 
       // Estado
-      isLoading: store.loading,
-      error: store.error,
+      isLoading: loading,
+      error,
     }),
-    [store.data, store.loading, store.error],
+    [data, loading, error, currentHour],
   );
 
   return {
@@ -56,8 +125,8 @@ export const useWeather = () => {
     /** Acción para solicitar datos meteorológicos */
     fetchWeather,
     /** Activa o desactiva la actualización automática */
-    setAutoRefresh: store.setAutoRefresh,
+    setAutoRefresh,
     /** Limpia el error actual */
-    clearError: store.clearError,
+    clearError,
   };
 };

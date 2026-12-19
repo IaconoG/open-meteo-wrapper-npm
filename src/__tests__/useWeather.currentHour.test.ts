@@ -1,0 +1,148 @@
+import { act, renderHook } from "@testing-library/react";
+import { useWeather } from "../hooks/useWeather";
+import { useWeatherStore } from "../store/useWeatherStore";
+import { HourlyWeatherData, StructureWeatherData } from "../types/weatherTypes";
+
+function hourlyAt(iso: string, temperature: number): HourlyWeatherData {
+  return {
+    hour: { value: new Date(iso), unit: "iso8601" },
+    temperature: { value: temperature, unit: "ºC" },
+  };
+}
+
+function weatherAt(
+  hourly: HourlyWeatherData[],
+  overrides: Partial<StructureWeatherData> = {},
+): StructureWeatherData {
+  return {
+    latitude: -34.6,
+    longitude: -58.4,
+    timezone: "America/Argentina/Buenos_Aires",
+    utcOffsetSeconds: -10800,
+    currentDay: { hourly },
+    pastDay: [],
+    forecast: [],
+    ...overrides,
+  };
+}
+
+describe("useWeather - hora actual y selectores", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    useWeatherStore.setState({
+      data: null,
+      loading: false,
+      error: null,
+      autoRefresh: false,
+      fetchParams: null,
+      lastFetchTime: null,
+    });
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  it("recalcula currentHour al cambiar de hora local", () => {
+    jest.setSystemTime(new Date("2026-12-18T04:30:00.000Z"));
+    const first = hourlyAt("2026-12-18T04:00:00.000Z", 20);
+    const second = hourlyAt("2026-12-18T05:00:00.000Z", 21);
+    useWeatherStore.setState({ data: weatherAt([first, second]) });
+
+    const { result } = renderHook(() => useWeather());
+    expect(result.current.currentHour).toEqual(first);
+
+    act(() => {
+      jest.advanceTimersByTime(30 * 60 * 1000);
+    });
+
+    expect(result.current.currentHour).toEqual(second);
+  });
+
+  it("actualiza currentHour al cruzar la medianoche local", () => {
+    jest.setSystemTime(new Date("2026-12-19T02:30:00.000Z"));
+    const beforeMidnight = hourlyAt("2026-12-19T02:00:00.000Z", 18);
+    const afterMidnight = hourlyAt("2026-12-19T03:00:00.000Z", 17);
+    useWeatherStore.setState({
+      data: weatherAt([beforeMidnight, afterMidnight]),
+    });
+
+    const { result } = renderHook(() => useWeather());
+    expect(result.current.currentHour).toEqual(beforeMidnight);
+
+    act(() => {
+      jest.advanceTimersByTime(30 * 60 * 1000);
+    });
+
+    expect(result.current.currentHour).toEqual(afterMidnight);
+  });
+
+  it("recalcula currentHour si cambia el offset de la zona horaria", () => {
+    jest.setSystemTime(new Date("2026-12-18T04:30:00.000Z"));
+    const utcEntry = hourlyAt("2026-12-18T04:00:00.000Z", 20);
+    const indiaEntry = hourlyAt("2026-12-18T04:30:00.000Z", 30);
+    useWeatherStore.setState({
+      data: weatherAt([utcEntry, indiaEntry], {
+        timezone: "UTC",
+        utcOffsetSeconds: 0,
+      }),
+    });
+
+    const { result } = renderHook(() => useWeather());
+    expect(result.current.currentHour).toEqual(utcEntry);
+
+    act(() => {
+      useWeatherStore.setState({
+        data: weatherAt([utcEntry, indiaEntry], {
+          timezone: "Asia/Kolkata",
+          utcOffsetSeconds: 19800,
+        }),
+      });
+    });
+
+    expect(result.current.currentHour).toEqual(indiaEntry);
+  });
+
+  it("no re-renderiza cuando cambia estado no seleccionado del store", () => {
+    jest.setSystemTime(new Date("2026-12-18T04:30:00.000Z"));
+    let renders = 0;
+
+    renderHook(() => {
+      renders += 1;
+      return useWeather();
+    });
+
+    const initialRenders = renders;
+
+    act(() => {
+      useWeatherStore.setState({ lastFetchTime: Date.now() });
+    });
+    expect(renders).toBe(initialRenders);
+
+    act(() => {
+      useWeatherStore.setState({ loading: true });
+    });
+    expect(renders).toBe(initialRenders + 1);
+  });
+
+  it("el tick usa el offset de los datos para fracciones de hora", () => {
+    jest.setSystemTime(new Date("2026-12-18T04:10:00.000Z"));
+    const current = hourlyAt("2026-12-18T04:00:00.000Z", 28);
+    const next = hourlyAt("2026-12-18T04:30:00.000Z", 29);
+    useWeatherStore.setState({
+      data: weatherAt([current, next], {
+        timezone: "Asia/Kolkata",
+        utcOffsetSeconds: 19800,
+      }),
+    });
+
+    const { result } = renderHook(() => useWeather());
+    expect(result.current.currentHour).toEqual(current);
+
+    act(() => {
+      jest.advanceTimersByTime(20 * 60 * 1000);
+    });
+    expect(result.current.currentHour).toEqual(next);
+  });
+});

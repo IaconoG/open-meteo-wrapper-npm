@@ -138,7 +138,7 @@ interface WeatherActions {
   getCurrentDayWeather: () => DailyWeatherData | null;
   getPastDayWeather: () => DailyWeatherData[] | null;
   getForecastWeather: () => DailyWeatherData[] | null;
-  getCurrentHourWeather: () => HourlyWeatherData | null;
+  getCurrentHourWeather: (nowMs?: number) => HourlyWeatherData | null;
 }
 
 /**
@@ -312,14 +312,15 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
       /**
        * Devuelve los datos meteorológicos de la hora actual.
        * Busca la hora local actual en la zona horaria de los datos.
+       * `nowMs` permite inyectar el instante de referencia desde un tick externo.
        */
-      getCurrentHourWeather() {
+      getCurrentHourWeather(nowMs = Date.now()) {
         const { data } = get();
         const hourly = data?.currentDay?.hourly;
         if (!data || !hourly) return null;
 
         const currentHourKey = getLocalHourKey(
-          Date.now(),
+          nowMs,
           data.utcOffsetSeconds,
           data.timezone,
         );
