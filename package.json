@@ -3,7 +3,7 @@
   "version": "1.1.1",
   "repository": {
     "type": "git",
-    "url": "https://github.com/IaconoG/open-meteo-wrapper-npm.git"
+    "url": "git+https://github.com/IaconoG/open-meteo-wrapper-npm.git"
   },
   "description": "Un wrapper completo para la API de Open-Meteo con hooks de React y servicios reutilizables",
   "keywords": [
