@@ -15,6 +15,7 @@ import {
 } from "../types/weatherTypes";
 import { WeatherData } from "../types/apiTypes";
 import { OpenMeteoClient, IWeatherApiClient } from "./api/OpenMeteoClient";
+import { validateFetchWeatherProps } from "./api/queryParams";
 import { OpenMeteoAdapter, IWeatherAdapter } from "./adapters/OpenMeteoAdapter";
 
 /**
@@ -41,19 +42,12 @@ export const fetchWeather = async (
     daily = WEATHER_CONSTANTS.DEFAULT_DAILY_PARAMS,
     current = WEATHER_CONSTANTS.DEFAULT_CURRENT_PARAMS,
     timezone = WEATHER_CONSTANTS.DEFAULT_TIMEZONE,
-    mode = WeatherQueryMode.ForecastLength,
     past_days = WEATHER_CONSTANTS.DEFAULT_PAST_DAYS,
     forecast_days = WEATHER_CONSTANTS.DEFAULT_FORECAST_DAYS,
     past_hours,
     forecast_hours,
     past_minutely_15,
     forecast_minutely_15,
-    start_date,
-    end_date,
-    start_hour,
-    end_hour,
-    start_minutely_15,
-    end_minutely_15,
     models,
     cell_selection,
     elevation,
@@ -61,6 +55,11 @@ export const fetchWeather = async (
     wind_speed_unit,
     precipitation_unit,
   } = params;
+
+  const validationError = validateFetchWeatherProps(params);
+  if (validationError) {
+    return validationError;
+  }
 
   const clientToUse = options?.client || new OpenMeteoClient();
   const adapterToUse = options?.adapter || new OpenMeteoAdapter();
@@ -82,26 +81,16 @@ export const fetchWeather = async (
 
   let raw: WeatherData | FetchError;
 
-  if (mode === WeatherQueryMode.TimeInterval) {
-    if (typeof start_date !== "string" || typeof end_date !== "string") {
-      return {
-        error: "Los parámetros de la consulta no son válidos.",
-        info: "Proporciona start_date y end_date en formato YYYY-MM-DD.",
-        status: 400,
-        type: MessageType.WARNING,
-        errorType: ErrorType.API_ERROR,
-      };
-    }
-
+  if (params.mode === WeatherQueryMode.TimeInterval) {
     raw = await clientToUse.fetchRaw({
       ...commonParams,
       mode: WeatherQueryMode.TimeInterval,
-      start_date,
-      end_date,
-      start_hour,
-      end_hour,
-      start_minutely_15,
-      end_minutely_15,
+      start_date: params.start_date,
+      end_date: params.end_date,
+      start_hour: params.start_hour,
+      end_hour: params.end_hour,
+      start_minutely_15: params.start_minutely_15,
+      end_minutely_15: params.end_minutely_15,
     });
   } else {
     raw = await clientToUse.fetchRaw({

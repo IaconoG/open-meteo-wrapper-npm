@@ -86,6 +86,25 @@ describe("weatherService - validación y propagación", () => {
     expect((result as FetchError).info).toContain("start_date");
   });
 
+  it("devuelve FetchError si mode es inválido sin llamar a fetch", async () => {
+    const params = {
+      latitude: 10,
+      longitude: 20,
+      mode: "hourly",
+    } as unknown as FetchWeatherProps;
+
+    const result = await fetchWeather(params);
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      error: "Los parámetros de la consulta no son válidos.",
+      status: 400,
+      type: MessageType.WARNING,
+      errorType: ErrorType.API_ERROR,
+    });
+    expect((result as FetchError).info).toContain("mode");
+  });
+
   it("propaga los parámetros nuevos al construir la consulta", async () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce({
       ok: true,
