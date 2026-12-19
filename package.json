@@ -1,6 +1,6 @@
 {
   "name": "@i-giann/open-meteo-wrapper",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/IaconoG/open-meteo-wrapper-npm.git"
@@ -35,9 +35,11 @@
   },
   "files": [
     "dist",
+    "docs",
     "package.json",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=18.0.0"
@@ -55,7 +57,8 @@
     "preview": "vite preview",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "jest"
+    "test": "jest",
+    "test:package": "npm run build && node scripts/verify-package-exports.mjs"
   },
   "dependencies": {
     "immer": "^10.1.1"

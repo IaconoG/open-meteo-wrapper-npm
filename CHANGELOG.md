@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project follows Semantic Versioning.
 
+## [1.2.0] - 2026-12-18
+
+### Añadido
+
+- `UvRiskLevels` y `WeatherDescriptions` se exportan como valores reales en runtime; también se exportan los tipos `CellSelection`, `TemperatureUnit`, `WindSpeedUnit` y `PrecipitationUnit`.
+- Nuevos parámetros opcionales de consulta: `models`, `cell_selection`, `elevation`, `temperature_unit`, `wind_speed_unit`, `precipitation_unit`, `past_hours`, `forecast_hours`, `past_minutely_15`, `forecast_minutely_15`, `start_hour`, `end_hour`, `start_minutely_15` y `end_minutely_15`.
+- Unión discriminada por `mode` con campos `never` para los parámetros exclusivos del modo opuesto.
+- Validación previa a la solicitud HTTP de rangos (`past_days` 0-92, `forecast_days` 0-16), fechas y horas, enteros positivos, unidades, `cell_selection`, `elevation` y `models`; los parámetros inválidos devuelven un `FetchError` con `status: 400`, `type: "warning"` y `errorType: "api_error"` sin llamar a la API.
+- `useWeather` usa selectores atómicos y recalcula `currentHour` al cambiar la hora local; `getCurrentHourWeather` acepta un parámetro opcional `nowMs`.
+- Se incluyen `docs/` y `CHANGELOG.md` en el paquete publicado y se añade el script `test:package` para verificar los exports runtime de `dist/index.esm.js` y `dist/index.cjs`.
+
+### Corregido
+
+- `repository.url` en `package.json` apunta al repositorio correcto para evitar advertencias de normalización al empaquetar.
+- Documentación sincronizada con la API real (`types.md`, `constants.md`, referencias de `fetchWeather`, `useWeather` y `useWeatherStore`, `usage.md` y `README.md`).
+
+### Cambiado
+
+- El cliente mantiene `timeformat=unixtime` fijo (no expuesto) y `timezone: "America/Sao_Paulo"` como valor por defecto; los parámetros nuevos son opcionales y no rompen la API existente.
+
 ## [1.1.1] - 2026-12-18
 
 ### Corregido
