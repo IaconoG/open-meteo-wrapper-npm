@@ -1,4 +1,4 @@
-import { WeatherData } from "@/types/apiTypes";
+import { WeatherData } from "../types/apiTypes";
 import { OpenMeteoAdapter } from "../services/adapters/OpenMeteoAdapter";
 
 const partialHourly = {

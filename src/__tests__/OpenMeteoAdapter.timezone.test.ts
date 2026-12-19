@@ -1,4 +1,4 @@
-import { WeatherData } from "@/types/apiTypes";
+import { WeatherData } from "../types/apiTypes";
 import { OpenMeteoAdapter } from "../services/adapters/OpenMeteoAdapter";
 
 // Simular datos con timezone distinta (hora local vs UTC)

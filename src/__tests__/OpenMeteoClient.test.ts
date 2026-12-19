@@ -1,4 +1,4 @@
-import { FetchError } from "@/types/weatherTypes";
+import { FetchError } from "../types/weatherTypes";
 import { OpenMeteoClient } from "../services/api/OpenMeteoClient";
 import { WeatherData } from "../types/apiTypes";
 import { CurrentParams, WeatherQueryMode } from "../types/weatherTypes";
