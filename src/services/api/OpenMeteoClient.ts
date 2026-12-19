@@ -4,9 +4,9 @@ import {
   FetchError,
   ErrorType,
   MessageType,
-  WeatherQueryMode,
 } from "../../types/weatherTypes";
 import { WeatherData } from "../../types/apiTypes";
+import { buildQueryParams, validateFetchWeatherProps } from "./queryParams";
 
 export interface IWeatherApiClient {
   fetchRaw(params: FetchWeatherProps): Promise<WeatherData | FetchError>;
@@ -22,45 +22,15 @@ function isAbortError(error: unknown): boolean {
 }
 
 export class OpenMeteoClient implements IWeatherApiClient {
-  async fetchRaw({
-    latitude,
-    longitude,
-    hourly = WEATHER_CONSTANTS.DEFAULT_HOURLY_PARAMS,
-    daily = WEATHER_CONSTANTS.DEFAULT_DAILY_PARAMS,
-    current = WEATHER_CONSTANTS.DEFAULT_CURRENT_PARAMS,
-    timezone = WEATHER_CONSTANTS.DEFAULT_TIMEZONE,
-    mode = WeatherQueryMode.ForecastLength,
-    past_days = WEATHER_CONSTANTS.DEFAULT_PAST_DAYS,
-    forecast_days = WEATHER_CONSTANTS.DEFAULT_FORECAST_DAYS,
-    start_date,
-    end_date,
-  }: FetchWeatherProps): Promise<WeatherData | FetchError> {
+  async fetchRaw(params: FetchWeatherProps): Promise<WeatherData | FetchError> {
+    const validationError = validateFetchWeatherProps(params);
+    if (validationError) {
+      return validationError;
+    }
+
     try {
       const url = new URL(BASE_URL);
-      const params: Record<string, string> = {
-        latitude: latitude.toString(),
-        longitude: longitude.toString(),
-        hourly: hourly.join(","),
-        daily: daily.join(","),
-        timezone,
-        timeformat: "unixtime",
-      };
-
-      if (current?.length) {
-        params.current = current.join(",");
-      }
-
-      if (mode === WeatherQueryMode.TimeInterval) {
-        params.start_date = start_date!;
-        params.end_date = end_date!;
-      } else {
-        params.past_days = past_days.toString();
-        params.forecast_days = forecast_days.toString();
-      }
-
-      const searchParams = new URLSearchParams(params);
-
-      url.search = searchParams.toString();
+      url.search = new URLSearchParams(buildQueryParams(params)).toString();
 
       const controller = new AbortController();
       const timeout = setTimeout(

@@ -96,6 +96,11 @@ export enum CurrentParams {
   PressureMsl = "pressure_msl",
 }
 
+export type CellSelection = "land" | "sea" | "nearest";
+export type TemperatureUnit = "celsius" | "fahrenheit";
+export type WindSpeedUnit = "kmh" | "ms" | "mph" | "kn";
+export type PrecipitationUnit = "mm" | "inch";
+
 // Propiedades necesarias para realizar una solicitud de datos meteorológicos
 export interface BaseFetchWeatherProps {
   latitude: number;
@@ -104,22 +109,44 @@ export interface BaseFetchWeatherProps {
   daily?: DailyParams[];
   current?: CurrentParams[];
   timezone?: string;
+  models?: string[];
+  cell_selection?: CellSelection;
+  elevation?: number;
+  temperature_unit?: TemperatureUnit;
+  wind_speed_unit?: WindSpeedUnit;
+  precipitation_unit?: PrecipitationUnit;
 }
 
 export interface ForecastLengthFetchWeatherProps extends BaseFetchWeatherProps {
   mode?: WeatherQueryMode.ForecastLength;
   past_days?: number;
   forecast_days?: number;
+  past_hours?: number;
+  forecast_hours?: number;
+  past_minutely_15?: number;
+  forecast_minutely_15?: number;
   start_date?: never;
   end_date?: never;
+  start_hour?: never;
+  end_hour?: never;
+  start_minutely_15?: never;
+  end_minutely_15?: never;
 }
 
 export interface TimeIntervalFetchWeatherProps extends BaseFetchWeatherProps {
   mode: WeatherQueryMode.TimeInterval;
   start_date: string;
   end_date: string;
+  start_hour?: string;
+  end_hour?: string;
+  start_minutely_15?: string;
+  end_minutely_15?: string;
   past_days?: never;
   forecast_days?: never;
+  past_hours?: never;
+  forecast_hours?: never;
+  past_minutely_15?: never;
+  forecast_minutely_15?: never;
 }
 
 export type FetchWeatherProps =
