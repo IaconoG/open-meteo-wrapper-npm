@@ -339,6 +339,9 @@ export enum WeatherDescriptions {
   snow_showers_slight = "Chubascos de nieve ligeros",
   snow_showers_heavy = "Chubascos de nieve intensos",
   thunderstorm = "Tormenta",
+  thunderstorm_hail = "Tormenta con granizo",
+  thunderstorm_heavy = "Tormenta fuerte",
+  thunderstorm_heavy_hail = "Tormenta fuerte con granizo",
 }
 ```
 

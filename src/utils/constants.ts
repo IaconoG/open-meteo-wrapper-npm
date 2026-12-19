@@ -118,6 +118,9 @@ export const WMO_WEATHER_CODES: Record<number, WeatherDescriptions> = {
 
   // Tormentas
   95: WeatherDescriptions.thunderstorm,
+  96: WeatherDescriptions.thunderstorm_hail,
+  97: WeatherDescriptions.thunderstorm_heavy,
+  99: WeatherDescriptions.thunderstorm_heavy_hail,
 } as const;
 
 /**

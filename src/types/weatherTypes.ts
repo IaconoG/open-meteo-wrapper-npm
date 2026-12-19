@@ -292,6 +292,9 @@ export enum UvRiskLevels {
  * 80, 81, 82	Rain showers: Slight, moderate, and violent
  * 85, 86	Snow showers slight and heavy
  * 95	Thunderstorm: Slight or moderate
+ * 96	Thunderstorm with slight or moderate hail
+ * 97	Thunderstorm, heavy
+ * 99	Thunderstorm, heavy with hail
  */
 export enum WeatherDescriptions {
   clear_sky = "Cielo despejado",
@@ -320,4 +323,7 @@ export enum WeatherDescriptions {
   snow_showers_slight = "Chubascos de nieve ligeros",
   snow_showers_heavy = "Chubascos de nieve intensos",
   thunderstorm = "Tormenta",
+  thunderstorm_hail = "Tormenta con granizo",
+  thunderstorm_heavy = "Tormenta fuerte",
+  thunderstorm_heavy_hail = "Tormenta fuerte con granizo",
 }

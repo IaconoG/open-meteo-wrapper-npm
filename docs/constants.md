@@ -58,34 +58,37 @@ export const UV_RISK_CONFIG = {
 
 `WMO_WEATHER_CODES`: Mapeo de códigos meteorológicos WMO a su descripción (`WeatherDescriptions`).
 
-| Código | Descripción                                  | Traducción                       |
-| ------ | -------------------------------------------- | -------------------------------- |
-| 0      | `WeatherDescriptions.clear_sky`              | Cielo despejado                  |
-| 1      | `WeatherDescriptions.mainly_clear`           | Mayormente despejado             |
-| 2      | `WeatherDescriptions.partly_cloudy`          | Parcialmente nublado             |
-| 3      | `WeatherDescriptions.overcast`               | Mayormente nublado               |
-| 45     | `WeatherDescriptions.fog`                    | Niebla                           |
-| 48     | `WeatherDescriptions.depositing_rime_fog`    | Niebla con escarcha              |
-| 51     | `WeatherDescriptions.drizzle_light`          | Llovizna ligera                  |
-| 53     | `WeatherDescriptions.drizzle_moderate`       | Llovizna moderada                |
-| 55     | `WeatherDescriptions.drizzle_dense`          | Llovizna densa                   |
-| 56     | `WeatherDescriptions.freezing_drizzle_light` | Llovizna helada ligera           |
-| 57     | `WeatherDescriptions.freezing_drizzle_dense` | Llovizna helada densa            |
-| 61     | `WeatherDescriptions.rain_slight`            | Lluvia ligera                    |
-| 63     | `WeatherDescriptions.rain_moderate`          | Lluvia moderada                  |
-| 65     | `WeatherDescriptions.rain_heavy`             | Lluvia intensa                   |
-| 66     | `WeatherDescriptions.freezing_rain_light`    | Lluvia helada ligera             |
-| 67     | `WeatherDescriptions.freezing_rain_heavy`    | Lluvia helada intensa            |
-| 71     | `WeatherDescriptions.snowfall_slight`        | Nevada ligera                    |
-| 73     | `WeatherDescriptions.snowfall_moderate`      | Nevada moderada                  |
-| 75     | `WeatherDescriptions.snowfall_heavy`         | Nevada intensa                   |
-| 77     | `WeatherDescriptions.snow_grains`            | Precipitación de granos de nieve |
-| 80     | `WeatherDescriptions.rain_showers_slight`    | Chubascos ligeros                |
-| 81     | `WeatherDescriptions.rain_showers_moderate`  | Chubascos moderados              |
-| 82     | `WeatherDescriptions.rain_showers_violent`   | Chubascos violentos              |
-| 85     | `WeatherDescriptions.snow_showers_slight`    | Chubascos de nieve ligeros       |
-| 86     | `WeatherDescriptions.snow_showers_heavy`     | Chubascos de nieve intensos      |
-| 95     | `WeatherDescriptions.thunderstorm`           | Tormenta                         |
+| Código | Descripción                                   | Traducción                       |
+| ------ | --------------------------------------------- | -------------------------------- |
+| 0      | `WeatherDescriptions.clear_sky`               | Cielo despejado                  |
+| 1      | `WeatherDescriptions.mainly_clear`            | Mayormente despejado             |
+| 2      | `WeatherDescriptions.partly_cloudy`           | Parcialmente nublado             |
+| 3      | `WeatherDescriptions.overcast`                | Mayormente nublado               |
+| 45     | `WeatherDescriptions.fog`                     | Niebla                           |
+| 48     | `WeatherDescriptions.depositing_rime_fog`     | Niebla con escarcha              |
+| 51     | `WeatherDescriptions.drizzle_light`           | Llovizna ligera                  |
+| 53     | `WeatherDescriptions.drizzle_moderate`        | Llovizna moderada                |
+| 55     | `WeatherDescriptions.drizzle_dense`           | Llovizna densa                   |
+| 56     | `WeatherDescriptions.freezing_drizzle_light`  | Llovizna helada ligera           |
+| 57     | `WeatherDescriptions.freezing_drizzle_dense`  | Llovizna helada densa            |
+| 61     | `WeatherDescriptions.rain_slight`             | Lluvia ligera                    |
+| 63     | `WeatherDescriptions.rain_moderate`           | Lluvia moderada                  |
+| 65     | `WeatherDescriptions.rain_heavy`              | Lluvia intensa                   |
+| 66     | `WeatherDescriptions.freezing_rain_light`     | Lluvia helada ligera             |
+| 67     | `WeatherDescriptions.freezing_rain_heavy`     | Lluvia helada intensa            |
+| 71     | `WeatherDescriptions.snowfall_slight`         | Nevada ligera                    |
+| 73     | `WeatherDescriptions.snowfall_moderate`       | Nevada moderada                  |
+| 75     | `WeatherDescriptions.snowfall_heavy`          | Nevada intensa                   |
+| 77     | `WeatherDescriptions.snow_grains`             | Precipitación de granos de nieve |
+| 80     | `WeatherDescriptions.rain_showers_slight`     | Chubascos ligeros                |
+| 81     | `WeatherDescriptions.rain_showers_moderate`   | Chubascos moderados              |
+| 82     | `WeatherDescriptions.rain_showers_violent`    | Chubascos violentos              |
+| 85     | `WeatherDescriptions.snow_showers_slight`     | Chubascos de nieve ligeros       |
+| 86     | `WeatherDescriptions.snow_showers_heavy`      | Chubascos de nieve intensos      |
+| 95     | `WeatherDescriptions.thunderstorm`            | Tormenta                         |
+| 96     | `WeatherDescriptions.thunderstorm_hail`       | Tormenta con granizo             |
+| 97     | `WeatherDescriptions.thunderstorm_heavy`      | Tormenta fuerte                  |
+| 99     | `WeatherDescriptions.thunderstorm_heavy_hail` | Tormenta fuerte con granizo      |
 
 ```typescript
 export const WMO_WEATHER_CODES: Record<number, WeatherDescriptions> = {
