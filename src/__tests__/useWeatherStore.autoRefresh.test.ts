@@ -148,6 +148,35 @@ describe("useWeatherStore - auto refresh", () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 
+  it("no reprograma si autoRefresh se desactiva durante el fetch programado", async () => {
+    jest.setSystemTime(new Date("2026-12-18T02:59:00.000Z"));
+    let resolveFetch!: (value: typeof baseData) => void;
+    const fetcher = jest.fn(
+      () =>
+        new Promise<typeof baseData>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    setWeatherFetcher(fetcher);
+
+    useWeatherStore.setState({
+      data: baseData,
+      fetchParams,
+      autoRefresh: true,
+      lastFetchTime: Date.now(),
+    });
+
+    useWeatherStore.getState().scheduleAutoRefresh();
+    await jest.advanceTimersByTimeAsync(60 * 1000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    useWeatherStore.getState().setAutoRefresh(false);
+    resolveFetch(baseData);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
   it("fuerza el fetch programado aunque el caché siga vigente", async () => {
     jest.setSystemTime(new Date("2026-12-18T02:59:00.000Z"));
     const fetcher = jest.fn().mockResolvedValue(baseData);

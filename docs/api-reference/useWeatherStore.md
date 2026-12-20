@@ -7,9 +7,9 @@
 El store `useWeatherStore` almacena y expone los datos meteorológicos del contrato v2. Utiliza Zustand para el estado
 global, `zustand/middleware` para persistir una parte del estado e `immer` para producir cambios inmutables.
 
-La información persistida se guarda en el almacenamiento local del navegador con la versión `2` del store. Al
-migrar desde una versión anterior se descartan los datos y parámetros guardados para evitar reutilizar el contrato
-v1.
+La información persistida se guarda en el almacenamiento local del navegador con la versión `3` del store. Solo se
+persiste `autoRefresh`; `data`, `fetchParams` y `lastFetchTime` nunca se guardan. Al migrar desde una versión
+anterior se descartan los datos y parámetros guardados para evitar reutilizar el contrato v1.
 
 ### Estado del store
 
@@ -20,7 +20,7 @@ v1.
 | `loading` | `boolean` | Indica si se está realizando una solicitud. |
 | `error` | `FetchError \| null` | Error de la última solicitud, si existe. |
 | `autoRefresh` | `boolean` | Indica si la actualización automática está habilitada. |
-| `fetchParams` | `FetchWeatherProps \| null` | Parámetros de la última solicitud. |
+| `fetchParams` | `FetchWeatherProps \| null` | Parámetros de la última solicitud exitosa. |
 | `lastFetchTime` | `number \| null` | Momento de la última respuesta exitosa. |
 | `cacheDuration` | `number` | Duración de la caché en milisegundos. |
 <!-- prettier-ignore-end -->
@@ -44,9 +44,13 @@ v1.
 #### `fetchWeather`
 
 `fetchWeather` reutiliza la respuesta si los parámetros no cambiaron y `lastFetchTime` sigue dentro de
-`cacheDuration`. Si necesita una nueva solicitud, marca `loading`, limpia el error y llama al fetcher configurado.
-Cuando la respuesta es un `FetchError`, lo guarda en `error`; cuando es un `WeatherResponse`, actualiza `data` y
-`lastFetchTime`.
+`cacheDuration`. Cada llamada avanza un `requestId` creciente: si una solicitud anterior termina después de una más
+reciente, su resultado o error se descarta y no pisa el estado comprometido. Una consulta resuelta por caché también
+invalida solicitudes anteriores en vuelo y deja `loading` en `false`.
+
+Si necesita una nueva solicitud, marca `loading`, limpia el error y llama al fetcher configurado. `fetchParams` y
+`lastFetchTime` solo se actualizan cuando la última solicitud devuelve un `WeatherResponse`; un `FetchError` actualiza
+`error` y conserva los datos y parámetros exitosos anteriores.
 
 ```typescript
 const canUseCachedData =
@@ -55,8 +59,13 @@ const canUseCachedData =
   state.data &&
   state.lastFetchTime !== null &&
   now - state.lastFetchTime < state.cacheDuration;
+const requestId = ++requestSequence;
 
 if (canUseCachedData) return;
+
+// ...
+const result = await defaultFetcher(params);
+if (requestId !== requestSequence) return;
 ```
 
 #### `isLoading`, `hasError`, `getError` y `clearError`
@@ -116,5 +125,7 @@ getCurrentHourWeather(nowMs = Date.now()) {
 
 ### Persistencia
 
-Se persisten `data`, `fetchParams`, `lastFetchTime` y `autoRefresh`. `loading`, `error` y `cacheDuration` no se
-persisten. El nombre de la clave es `weather-store` y la versión actual es `2`.
+Se persiste únicamente `autoRefresh`. `data`, `fetchParams`, `lastFetchTime`, `loading`, `error` y `cacheDuration`
+no se guardan en el almacenamiento local. El nombre de la clave es `weather-store`, la versión actual es `3` y el
+`merge` del middleware solo acepta `autoRefresh` booleano; cualquier `data` o parámetros de una versión anterior se
+descarta. La caché (`cacheDuration`, 10 minutos por defecto) es solo en memoria.

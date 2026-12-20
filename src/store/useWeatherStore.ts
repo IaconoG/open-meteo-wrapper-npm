@@ -17,8 +17,10 @@ import {
 const MILLISECONDS_PER_SECOND = 1000;
 const MILLISECONDS_PER_HOUR = 60 * 60 * MILLISECONDS_PER_SECOND;
 const MILLISECONDS_PER_DAY = 24 * MILLISECONDS_PER_HOUR;
+const PERSIST_VERSION = 3;
 
 let autoRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let requestSequence = 0;
 
 function clearAutoRefreshTimer(): void {
   if (autoRefreshTimer !== null) {
@@ -37,11 +39,17 @@ function millisecondsUntilNextLocalMidnight(
   return nextLocalMidnightMs - localNowMs;
 }
 
+function readPersistedAutoRefresh(value: unknown, fallback: boolean): boolean {
+  if (typeof value !== "object" || value === null) return fallback;
+
+  const autoRefresh = (value as { autoRefresh?: unknown }).autoRefresh;
+  return typeof autoRefresh === "boolean" ? autoRefresh : fallback;
+}
+
 // Permite inyectar un fetcher para tests o para cambiar proveedor
 export type WeatherFetcher = (
   params: FetchWeatherProps,
 ) => Promise<WeatherResponse | FetchError>;
-// Usa un wrapper para permitir la inyección de un fetcher personalizado (útil para tests o cambios futuros de proveedor)
 let defaultFetcher: WeatherFetcher = (params) => fetchWeather(params);
 
 export const setWeatherFetcher = (fetcher: WeatherFetcher) => {
@@ -60,7 +68,7 @@ interface WeatherState {
   error: FetchError | null;
   /** Si la actualización automática está activa */
   autoRefresh: boolean;
-  /** Últimos parámetros usados para la consulta */
+  /** Últimos parámetros usados en una consulta exitosa */
   fetchParams: FetchWeatherProps | null;
   /** Timestamp de la última consulta exitosa */
   lastFetchTime: number | null;
@@ -98,10 +106,7 @@ function areFetchParamsEqual(a: FetchWeatherProps, b: FetchWeatherProps) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-type PersistedWeatherState = Pick<
-  WeatherState,
-  "data" | "fetchParams" | "lastFetchTime" | "autoRefresh"
->;
+type PersistedWeatherState = Pick<WeatherState, "autoRefresh">;
 
 export const useWeatherStore = create<WeatherState & WeatherActions>()(
   persist(
@@ -134,21 +139,32 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
           state.data &&
           state.lastFetchTime !== null &&
           now - state.lastFetchTime < state.cacheDuration;
+        const requestId = ++requestSequence;
 
         if (canUseCachedData) {
-          // No se necesita hacer una nueva solicitud, usar datos en caché
+          // La consulta resuelta por caché invalida cualquier solicitud anterior en vuelo.
+          if (state.loading) {
+            set(
+              produce((draft) => {
+                draft.loading = false;
+              }),
+            );
+          }
           return;
-        } // Establece el estado de carga y limpia cualquier error previo
+        }
+
         set(
           produce((draft) => {
             draft.loading = true;
             draft.error = null;
-            draft.fetchParams = params;
           }),
         );
 
         try {
           const result = await defaultFetcher(params);
+
+          // Una respuesta de una solicitud superada no debe pisar el estado actual.
+          if (requestId !== requestSequence) return;
 
           // Verifica si la respuesta contiene un error
           if (isFetchError(result)) {
@@ -164,13 +180,16 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
           // Actualiza el estado con los datos obtenidos y la hora del fetch
           set(
             produce((draft) => {
-              draft.data = result as WeatherResponse;
+              draft.data = result;
               draft.loading = false;
               draft.error = null;
+              draft.fetchParams = params;
               draft.lastFetchTime = Date.now(); // Cacheamos la hora de esta respuesta
             }),
           );
         } catch (error) {
+          if (requestId !== requestSequence) return;
+
           const errorMessage =
             error instanceof Error ? error.message : "Error desconocido.";
 
@@ -274,22 +293,23 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
     }),
     {
       name: "weather-store",
-      version: 2,
+      version: PERSIST_VERSION,
       migrate: (persistedState, version): PersistedWeatherState => {
-        if (version < 2) {
+        if (version < PERSIST_VERSION) {
           return {
-            data: null,
-            fetchParams: null,
-            lastFetchTime: null,
-            autoRefresh: true,
+            autoRefresh: readPersistedAutoRefresh(persistedState, true),
           };
         }
         return persistedState as PersistedWeatherState;
       },
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        autoRefresh: readPersistedAutoRefresh(
+          persistedState,
+          currentState.autoRefresh,
+        ),
+      }),
       partialize: (state): PersistedWeatherState => ({
-        data: state.data,
-        fetchParams: state.fetchParams,
-        lastFetchTime: state.lastFetchTime,
         autoRefresh: state.autoRefresh,
       }),
     },
