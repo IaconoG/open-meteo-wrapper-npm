@@ -158,9 +158,28 @@ describe("useWeather - hora actual y selectores", () => {
     expect(renders).toBe(initialRenders);
 
     act(() => {
+      useWeatherStore.setState({ fetchParams: { latitude: 1, longitude: 2 } });
+    });
+    expect(renders).toBe(initialRenders);
+
+    act(() => {
       useWeatherStore.setState({ loading: true });
     });
     expect(renders).toBe(initialRenders + 1);
+  });
+
+  it("expone el bloque current de la respuesta v2", () => {
+    const current = {
+      time: epochSeconds("2026-12-18T04:15:00.000Z"),
+      intervalSeconds: 900,
+      temperature_2m: 21,
+    };
+    useWeatherStore.setState({
+      data: buildWeatherResponse({ current }),
+    });
+
+    const { result } = renderHook(() => useWeather());
+    expect(result.current.current).toEqual(current);
   });
 
   it("recalcula currentHour cuando llegan datos con offset despues de montar", () => {

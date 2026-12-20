@@ -293,6 +293,7 @@ describe("Weather System Tests", () => {
       // El hook debe exponer todas las propiedades y métodos esperados
       const { result } = renderHook(() => useWeather());
       expect(result.current).toHaveProperty("data");
+      expect(result.current).toHaveProperty("current");
       expect(result.current).toHaveProperty("currentHour");
       expect(result.current).toHaveProperty("isLoading");
       expect(result.current).toHaveProperty("error");

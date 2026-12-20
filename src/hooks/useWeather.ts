@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useShallow } from "zustand/react/shallow";
 import { useWeatherStore } from "../store/useWeatherStore";
 import { FetchWeatherProps } from "../types/weatherTypes";
 
@@ -27,30 +26,18 @@ function millisecondsUntilNextLocalHour(
  * @returns {object} Datos meteorológicos, estado y acciones.
  */
 export const useWeather = () => {
-  const {
-    data,
-    loading,
-    error,
-    autoRefresh,
-    fetchParams,
-    fetchWeather: fetchWeatherAction,
-    setAutoRefresh,
-    clearError,
-    scheduleAutoRefresh,
-    getCurrentHourWeather,
-  } = useWeatherStore(
-    useShallow((state) => ({
-      data: state.data,
-      loading: state.loading,
-      error: state.error,
-      autoRefresh: state.autoRefresh,
-      fetchParams: state.fetchParams,
-      fetchWeather: state.fetchWeather,
-      setAutoRefresh: state.setAutoRefresh,
-      clearError: state.clearError,
-      scheduleAutoRefresh: state.scheduleAutoRefresh,
-      getCurrentHourWeather: state.getCurrentHourWeather,
-    })),
+  const data = useWeatherStore((state) => state.data);
+  const loading = useWeatherStore((state) => state.loading);
+  const error = useWeatherStore((state) => state.error);
+  const autoRefresh = useWeatherStore((state) => state.autoRefresh);
+  const fetchWeatherAction = useWeatherStore((state) => state.fetchWeather);
+  const setAutoRefresh = useWeatherStore((state) => state.setAutoRefresh);
+  const clearError = useWeatherStore((state) => state.clearError);
+  const scheduleAutoRefresh = useWeatherStore(
+    (state) => state.scheduleAutoRefresh,
+  );
+  const getCurrentHourWeather = useWeatherStore(
+    (state) => state.getCurrentHourWeather,
   );
 
   const [now, setNow] = useState(() => Date.now());
@@ -96,10 +83,10 @@ export const useWeather = () => {
    * Inicializa la actualización automática al montar el componente si está activa.
    */
   useEffect(() => {
-    if (autoRefresh && fetchParams) {
+    if (autoRefresh && useWeatherStore.getState().fetchParams) {
       scheduleAutoRefresh();
     }
-  }, [autoRefresh, fetchParams, data, scheduleAutoRefresh]);
+  }, [autoRefresh, data, scheduleAutoRefresh]);
 
   const currentHour = useMemo(
     () => getCurrentHourWeather(now),
@@ -113,6 +100,7 @@ export const useWeather = () => {
     () => ({
       // Datos meteorológicos principales
       data,
+      current: data?.current ?? null,
       currentHour,
 
       // Estado

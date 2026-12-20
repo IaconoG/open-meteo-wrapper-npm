@@ -3,7 +3,7 @@
 ## Información sobre el hook `useWeather`
 
 `useWeather` permite obtener datos meteorológicos de la API Open-Meteo. El hook utiliza un almacenamiento global con
-Zustand y expone `data`, `currentHour`, el estado de la solicitud y la acción `fetchWeather`.
+Zustand y expone `data`, `current`, `currentHour`, el estado de la solicitud y la acción `fetchWeather`.
 
 ### Uso avanzado con `useWeather` (Type Safe con Enums)
 

@@ -125,6 +125,7 @@ const result = await fetchWeather({
 ```typescript
 const {
   data, // WeatherResponse | null
+  current, // CurrentWeather | null
   currentHour, // WeatherPoint<HourlyValues> | null
   isLoading, // Estado de carga
   error, // FetchError | null
@@ -134,10 +135,11 @@ const {
 } = useWeather();
 ```
 
-`currentHour` es el punto de la serie horaria correspondiente a la hora local actual; incluye `time` (epoch
-seconds) y `values` alineados. Se recalcula automáticamente al cambiar la hora local (usando `utcOffsetSeconds` de
-los datos). El hook usa selectores atómicos para no re-renderizar ante cambios de campos que no consume (por
-ejemplo, `lastFetchTime`).
+`current` expone el bloque `current` del contrato v2 (solo si se solicitó). `currentHour` es el punto de la serie
+horaria correspondiente a la hora local actual; incluye `time` (epoch seconds) y `values` alineados. Se recalcula
+automáticamente al cambiar la hora local (usando `utcOffsetSeconds` de los datos). El hook usa selectores atómicos
+para no re-renderizar ante cambios de campos que no consume (por ejemplo, `lastFetchTime` o `fetchParams`). El store
+tampoco persiste `data` en el navegador; solo la configuración `autoRefresh`.
 
 ### fetchWeather Service
 

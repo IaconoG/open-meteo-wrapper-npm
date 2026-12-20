@@ -17,6 +17,7 @@ El hook devuelve un objeto con las siguientes propiedades y acciones:
 | Nombre | Tipo | Descripción |
 | ------ | ---- | ----------- |
 | `data` | `WeatherResponse \| null` | Todos los datos meteorológicos obtenidos. |
+| `current` | `CurrentWeather \| null` | Bloque `current` del contrato v2; solo existe si fue solicitado. |
 | `currentHour` | `WeatherPoint<HourlyValues> \| null` | Punto de la serie horaria de la hora local actual; se recalcula al cambiar de hora. |
 | `isLoading` | `boolean` | Indica si la solicitud de datos meteorológicos está en curso. |
 | `error` | `FetchError \| null` | Error de la última solicitud, si existe. |
@@ -42,7 +43,8 @@ import {
 } from "@i-giann/open-meteo-wrapper";
 
 const WeatherComponent = () => {
-  const { data, currentHour, isLoading, error, fetchWeather } = useWeather();
+  const { data, current, currentHour, isLoading, error, fetchWeather } =
+    useWeather();
 
   useEffect(() => {
     void fetchWeather({
@@ -61,7 +63,7 @@ const WeatherComponent = () => {
     <div>
       <h1>Clima actual</h1>
       <p>
-        Temperatura actual: {data?.current?.temperature_2m ?? "—"}{" "}
+        Temperatura actual: {current?.temperature_2m ?? "—"}{" "}
         {data?.currentUnits?.temperature_2m}
       </p>
       <p>
@@ -76,4 +78,5 @@ export default WeatherComponent;
 ```
 
 > **Nota:** `currentHour` se recalcula en cada cambio de hora local usando `utcOffsetSeconds` de los datos. El hook
-> no se suscribe a cambios no seleccionados del store (por ejemplo, `lastFetchTime`).
+> usa selectores individuales y no se suscribe a cambios no seleccionados del store (por ejemplo, `lastFetchTime` o
+> `fetchParams`).
