@@ -18,7 +18,6 @@
 - `src/hooks/useWeather.ts` — hook React de consumo de clima.
 - `src/store/useWeatherStore.ts` — store Zustand (fuente de estado compartido).
 - `src/types/` — tipos de la API de Open-Meteo.
-- `src/models/` — modelos de dominio normalizados.
 - `src/utils/` — helpers puros.
 - `src/__tests__/` — tests (Jest + Testing Library + msw).
 - `src/__tests-utils__/` — fixtures y utilidades compartidas por los tests.
