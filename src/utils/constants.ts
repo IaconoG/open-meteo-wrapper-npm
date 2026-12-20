@@ -16,7 +16,7 @@ export const BASE_URL = "https://api.open-meteo.com/v1/forecast";
  */
 export const WEATHER_CONSTANTS = {
   /** Zona horaria por defecto para las consultas */
-  DEFAULT_TIMEZONE: "America/Sao_Paulo",
+  DEFAULT_TIMEZONE: "auto",
   /** Parámetros meteorológicos por hora solicitados por defecto */
   DEFAULT_HOURLY_PARAMS: [
     HourlyParams.Temperature,

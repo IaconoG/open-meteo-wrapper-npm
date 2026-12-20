@@ -27,6 +27,22 @@ describe("weatherService - validación y propagación", () => {
     ["forecast_days fuera de rango", { forecast_days: 17 }],
     ["forecast_days negativo", { forecast_days: -1 }],
     ["forecast_days no entero", { forecast_days: 2.5 }],
+    ["past_hours fuera de rango", { past_hours: 2209 }],
+    ["forecast_hours fuera de rango", { forecast_hours: 385 }],
+    [
+      "past_minutely_15 fuera de rango",
+      {
+        minutely_15: [Minutely15Params.Temperature],
+        past_minutely_15: 8833,
+      },
+    ],
+    [
+      "forecast_minutely_15 fuera de rango",
+      {
+        minutely_15: [Minutely15Params.Temperature],
+        forecast_minutely_15: 1537,
+      },
+    ],
   ])(
     "devuelve FetchError para %s sin llamar a fetch",
     async (_label, overrides) => {

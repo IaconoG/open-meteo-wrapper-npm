@@ -18,7 +18,7 @@ cuando se necesita obtener datos sin utilizar hooks.
 | `hourly` | `HourlyParams[]` | (Opcional) Variables por hora. Valor por defecto: `temperature_2m`, `weather_code`. |
 | `daily` | `DailyParams[]` | (Opcional) Variables diarias. Valor por defecto: `temperature_2m_max`, `temperature_2m_min`. |
 | `current` | `CurrentParams[]` | (Opcional) Variables actuales. Sin valor por defecto; el bloque solo se devuelve si se solicita. |
-| `timezone` | `string` | (Opcional) Zona horaria. Valor por defecto: `America/Sao_Paulo`. |
+| `timezone` | `string` | (Opcional) Zona horaria. Valor por defecto: `auto` (resuelta por Open-Meteo según las coordenadas). |
 | `mode` | `WeatherQueryMode` | (Opcional) Modo de consulta. Valor por defecto: `forecast_length`. |
 | `past_days` | `number` | (Opcional) Días pasados (entero 0-92). Válido en modo `forecast_length`. |
 | `forecast_days` | `number` | (Opcional) Días de pronóstico (entero 0-16). Válido en modo `forecast_length`. |
@@ -63,9 +63,10 @@ Antes de realizar la solicitud HTTP se validan:
 - `latitude` y `longitude` dentro de sus rangos.
 - `timezone` no vacío, `mode` permitido, `models` no vacío, unidades y `cell_selection`.
 - `past_days` (0-92) y `forecast_days` (0-16).
-- `past_hours` y `forecast_hours` (enteros > 0).
-- `past_minutely_15` y `forecast_minutely_15` (enteros >= 0).
-- Fechas y horas del modo `time_interval`, incluyendo el orden inicio/fin.
+- `past_hours` (1-2208) y `forecast_hours` (1-384).
+- `past_minutely_15` (0-8832) y `forecast_minutely_15` (0-1536).
+- Fechas y horas del modo `time_interval`, incluyendo el orden inicio/fin, y que `start_hour`/`end_hour` y
+  `start_minutely_15`/`end_minutely_15` caigan dentro de `start_date`/`end_date`.
 - Que `minutely_15` tenga variables cuando se especifica un rango `minutely_15`.
 
 Si un parámetro es inválido, `fetchWeather` devuelve un `FetchError` con `status: 400`, `type: "warning"`,

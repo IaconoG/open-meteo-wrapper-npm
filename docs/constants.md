@@ -20,7 +20,7 @@ export const BASE_URL = "https://api.open-meteo.com/v1/forecast";
 
 | Clave                  | Valor                                        | Descripción                                    |
 | ---------------------- | -------------------------------------------- | ---------------------------------------------- |
-| DEFAULT_TIMEZONE       | "America/Sao_Paulo"                          | Zona horaria por defecto.                      |
+| DEFAULT_TIMEZONE       | "auto"                                       | Zona horaria automática según las coordenadas. |
 | DEFAULT_HOURLY_PARAMS  | ["temperature_2m", "weather_code"]           | Parámetros predeterminados por hora.           |
 | DEFAULT_DAILY_PARAMS   | ["temperature_2m_max", "temperature_2m_min"] | Parámetros predeterminados por día.            |
 | DEFAULT_PAST_DAYS      | 0                                            | Días pasados por defecto.                      |
@@ -33,7 +33,7 @@ export const WEATHER_CONSTANTS = { ... } as const;
 ```
 
 `current` y `minutely_15` no tienen parámetros por defecto: solo se solicitan cuando el consumidor los incluye en la
-consulta.
+consulta. Si no se indica `timezone`, se envía `auto` y Open-Meteo resuelve la zona a partir de las coordenadas.
 
 ## UV_RISK_CONFIG
 

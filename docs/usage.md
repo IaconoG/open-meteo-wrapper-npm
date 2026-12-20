@@ -114,7 +114,7 @@ Salida esperada (resumida):
 {
   "latitude": 40.7128,
   "longitude": -74.006,
-  "timezone": "America/Sao_Paulo",
+  "timezone": "America/New_York",
   "utcOffsetSeconds": -10800,
   "hourly": {
     "resolution": "hourly",

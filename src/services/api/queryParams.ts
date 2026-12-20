@@ -39,6 +39,11 @@ const MAX_PAST_DAYS = 92;
 const MIN_FORECAST_DAYS = 0;
 const MAX_FORECAST_DAYS = 16;
 
+const MAX_PAST_HOURS = MAX_PAST_DAYS * 24;
+const MAX_FORECAST_HOURS = MAX_FORECAST_DAYS * 24;
+const MAX_PAST_MINUTELY_15 = MAX_PAST_DAYS * 96;
+const MAX_FORECAST_MINUTELY_15 = MAX_FORECAST_DAYS * 96;
+
 function invalidParameters(info: string): FetchError {
   return {
     error: "Los parámetros de la consulta no son válidos.",
@@ -105,14 +110,6 @@ function isValidIntegerInRange(
   );
 }
 
-function isValidPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0;
-}
-
-function isValidNonNegativeInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-
 function isValidFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -132,6 +129,15 @@ function isValidEnumArray(
     Array.isArray(value) &&
     value.every((item) => typeof item === "string" && allowed.includes(item))
   );
+}
+
+function isDateWithinRange(
+  dateTime: string,
+  startDate: string,
+  endDate: string,
+): boolean {
+  const date = dateTime.slice(0, 10);
+  return date >= startDate && date <= endDate;
 }
 
 function hasMinutely15Range(params: FetchWeatherProps): boolean {
@@ -339,6 +345,50 @@ export function validateFetchWeatherProps(
 
     if (
       params.start_hour !== undefined &&
+      !isDateWithinRange(params.start_hour, params.start_date, params.end_date)
+    ) {
+      return invalidParameters(
+        "start_hour debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.end_hour !== undefined &&
+      !isDateWithinRange(params.end_hour, params.start_date, params.end_date)
+    ) {
+      return invalidParameters(
+        "end_hour debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.start_minutely_15 !== undefined &&
+      !isDateWithinRange(
+        params.start_minutely_15,
+        params.start_date,
+        params.end_date,
+      )
+    ) {
+      return invalidParameters(
+        "start_minutely_15 debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.end_minutely_15 !== undefined &&
+      !isDateWithinRange(
+        params.end_minutely_15,
+        params.start_date,
+        params.end_date,
+      )
+    ) {
+      return invalidParameters(
+        "end_minutely_15 debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.start_hour !== undefined &&
       params.end_hour !== undefined &&
       params.start_hour > params.end_hour
     ) {
@@ -382,24 +432,28 @@ export function validateFetchWeatherProps(
   }
 
   const positiveIntegerParams = [
-    ["past_hours", params.past_hours],
-    ["forecast_hours", params.forecast_hours],
+    ["past_hours", params.past_hours, MAX_PAST_HOURS],
+    ["forecast_hours", params.forecast_hours, MAX_FORECAST_HOURS],
   ] as const;
 
-  for (const [name, value] of positiveIntegerParams) {
-    if (value !== undefined && !isValidPositiveInteger(value)) {
-      return invalidParameters(`${name} debe ser un entero mayor que 0.`);
+  for (const [name, value, max] of positiveIntegerParams) {
+    if (value !== undefined && !isValidIntegerInRange(value, 1, max)) {
+      return invalidParameters(`${name} debe ser un entero entre 1 y ${max}.`);
     }
   }
 
   const nonNegativeIntegerParams = [
-    ["past_minutely_15", params.past_minutely_15],
-    ["forecast_minutely_15", params.forecast_minutely_15],
+    ["past_minutely_15", params.past_minutely_15, MAX_PAST_MINUTELY_15],
+    [
+      "forecast_minutely_15",
+      params.forecast_minutely_15,
+      MAX_FORECAST_MINUTELY_15,
+    ],
   ] as const;
 
-  for (const [name, value] of nonNegativeIntegerParams) {
-    if (value !== undefined && !isValidNonNegativeInteger(value)) {
-      return invalidParameters(`${name} debe ser un entero mayor o igual a 0.`);
+  for (const [name, value, max] of nonNegativeIntegerParams) {
+    if (value !== undefined && !isValidIntegerInRange(value, 0, max)) {
+      return invalidParameters(`${name} debe ser un entero entre 0 y ${max}.`);
     }
   }
 

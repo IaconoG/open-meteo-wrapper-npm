@@ -183,7 +183,7 @@ describe("weatherService", () => {
       expect(url.searchParams.get("daily")).toBe(
         "temperature_2m_max,temperature_2m_min",
       );
-      expect(url.searchParams.get("timezone")).toBe("America/Sao_Paulo");
+      expect(url.searchParams.get("timezone")).toBe("auto");
       expect(url.searchParams.get("past_days")).toBe("0");
       expect(url.searchParams.get("forecast_days")).toBe("7");
       expect(url.searchParams.get("current")).toBeNull();

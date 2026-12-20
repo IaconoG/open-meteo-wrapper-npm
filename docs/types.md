@@ -37,7 +37,7 @@ exportados y la forma normalizada de `WeatherResponse`.
 | `hourly` | HourlyParams[] | Sí | Variables por hora. Por defecto `temperature_2m`, `weather_code`. |
 | `daily` | DailyParams[] | Sí | Variables diarias. Por defecto `temperature_2m_max`, `temperature_2m_min`. |
 | `current` | CurrentParams[] | Sí | Variables del bloque `current`. Sin valor por defecto. |
-| `timezone` | string | Sí | Zona horaria de la consulta. Por defecto `America/Sao_Paulo`. |
+| `timezone` | string | Sí | Zona horaria de la consulta. Por defecto `auto`. |
 | `models` | string[] | Sí | Identificadores de modelos de Open-Meteo. |
 | `cell_selection` | CellSelection | Sí | `land`, `sea` o `nearest`. |
 | `elevation` | number | Sí | Elevación para el downscaling estadístico. |
@@ -84,11 +84,12 @@ exportados y la forma normalizada de `WeatherResponse`.
 - `mode`: `forecast_length` o `time_interval`.
 - `past_days`: entero entre 0 y 92.
 - `forecast_days`: entero entre 0 y 16.
-- `past_hours` y `forecast_hours`: enteros mayores que 0.
-- `past_minutely_15` y `forecast_minutely_15`: enteros mayores o iguales a 0.
+- `past_hours` (1-2208) y `forecast_hours` (1-384): enteros en ese rango.
+- `past_minutely_15` (0-8832) y `forecast_minutely_15` (0-1536): enteros en ese rango.
 - `start_date` y `end_date`: fechas existentes `YYYY-MM-DD`, con `start_date <= end_date`.
 - `start_hour`, `end_hour`, `start_minutely_15` y `end_minutely_15`: fechas y horas válidas
-  `YYYY-MM-DDTHH:mm`, con inicio no posterior al fin cuando ambos están presentes.
+  `YYYY-MM-DDTHH:mm`, dentro de `start_date`/`end_date` y con inicio no posterior al fin cuando ambos están
+  presentes.
 - Si se especifica un rango `minutely_15`, `minutely_15` debe incluir al menos una variable.
 - `models`: arreglo no vacío de identificadores no vacíos.
 - `cell_selection`, `temperature_unit`, `wind_speed_unit` y `precipitation_unit`: valores permitidos por sus tipos.

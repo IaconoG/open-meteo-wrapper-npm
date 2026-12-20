@@ -53,28 +53,29 @@ export enum Minutely15Params {
   IsDay = "is_day",
 }
 
-// Parámetros meteorológicos disponibles en datos por hora
+// Parámetros meteorológicos disponibles en datos por hora.
+// Las unidades se exponen en `hourly.units` tal como las devuelve Open-Meteo.
 export enum HourlyParams {
-  Temperature = "temperature_2m", // En grados Celsius ºC
-  RelativeHumidity = "relative_humidity_2m", // En porcentaje %
-  DewPoint = "dew_point_2m", // En grados Celsius ºC (Punto rocio)
-  ApparentTemperature = "apparent_temperature", // En grados Celsius ºC (Sensación térmica)
-  PrecipitationProbability = "precipitation_probability", // En porcentaje %
-  Precipitation = "precipitation", // En milímetros mm
-  Rain = "rain", // En milímetros mm
-  Showers = "showers", // En milímetros mm
-  Snowfall = "snowfall", // En milímetros cm
-  SnowDepth = "snow_depth", // En metros m
-  WeatherCode = "weather_code", // En código WMO
-  PressureMsl = "pressure_msl", // En hectopascales hPa
-  SurfacePressure = "surface_pressure", // En hectopascales hPa
-  CloudCover = "cloud_cover", // En porcentaje %
-  Visibility = "visibility", // En metros m
-  WindSpeed = "wind_speed_10m", // En kilometros por hora km/h
-  WindDirection = "wind_direction_10m", // En grados
-  WindGusts = "wind_gusts_10m", // En kilometros por hora km/h
-  UvIndex = "uv_index", // Índice UV
-  IsDay = "is_day", // Indica si es de día o de noche (1: día, 0: noche)
+  Temperature = "temperature_2m",
+  RelativeHumidity = "relative_humidity_2m",
+  DewPoint = "dew_point_2m",
+  ApparentTemperature = "apparent_temperature",
+  PrecipitationProbability = "precipitation_probability",
+  Precipitation = "precipitation",
+  Rain = "rain",
+  Showers = "showers",
+  Snowfall = "snowfall",
+  SnowDepth = "snow_depth",
+  WeatherCode = "weather_code",
+  PressureMsl = "pressure_msl",
+  SurfacePressure = "surface_pressure",
+  CloudCover = "cloud_cover",
+  Visibility = "visibility",
+  WindSpeed = "wind_speed_10m",
+  WindDirection = "wind_direction_10m",
+  WindGusts = "wind_gusts_10m",
+  UvIndex = "uv_index",
+  IsDay = "is_day",
 }
 
 // Parámetros meteorológicos disponibles en datos diarios

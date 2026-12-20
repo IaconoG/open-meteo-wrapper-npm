@@ -148,7 +148,7 @@ const result = await fetchWeather({
   hourly?: HourlyParams[],    // Variables por hora (por defecto: temperature_2m, weather_code)
   daily?: DailyParams[],      // Variables diarias (por defecto: temperature_2m_max, temperature_2m_min)
   current?: CurrentParams[],  // Variables current (sin valor por defecto)
-  timezone?: string,          // Zona horaria (por defecto: America/Sao_Paulo)
+  timezone?: string,          // Zona horaria (por defecto: auto)
   mode?: WeatherQueryMode,    // forecast_length (por defecto) o time_interval
 
   // Comunes opcionales
@@ -335,7 +335,7 @@ console.log("Datos obtenidos:", result);
 fetchWeather({
   latitude: 40.7128,
   longitude: -74.006,
-  timezone: "America/New_York", // Por defecto: America/Sao_Paulo
+  timezone: "America/New_York", // Por defecto: auto
   past_days: 1, // Datos históricos
   forecast_days: 7, // Pronóstico a futuro
   past_minutely_15: 1, // Datos 15-minutales pasados
