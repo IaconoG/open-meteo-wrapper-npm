@@ -113,9 +113,6 @@ export const useWeather = () => {
     () => ({
       // Datos meteorológicos principales
       data,
-      currentDay: data?.currentDay || null,
-      pastDays: data?.pastDay || null,
-      forecast: data?.forecast || null,
       currentHour,
 
       // Estado

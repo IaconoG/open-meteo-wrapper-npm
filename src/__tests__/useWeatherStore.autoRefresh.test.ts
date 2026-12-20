@@ -1,17 +1,8 @@
 import { setWeatherFetcher, useWeatherStore } from "../store/useWeatherStore";
 import { fetchWeather } from "../services/weatherService";
-import { StructureWeatherData } from "../types/weatherTypes";
+import { buildWeatherResponse } from "../__tests-utils__/weatherResponseBuilder";
 
-const baseData: StructureWeatherData = {
-  latitude: -34.6,
-  longitude: -58.4,
-  timezone: "America/Argentina/Buenos_Aires",
-  utcOffsetSeconds: -10800,
-  currentDay: {},
-  pastDay: [],
-  forecast: [],
-};
-
+const baseData = buildWeatherResponse();
 const fetchParams = { latitude: -34.6, longitude: -58.4 };
 
 describe("useWeatherStore - auto refresh", () => {
@@ -60,11 +51,10 @@ describe("useWeatherStore - auto refresh", () => {
 
   it("no dispara el refresco antes de la medianoche", async () => {
     jest.setSystemTime(new Date("2026-12-18T12:00:00.000Z"));
-    const utcData: StructureWeatherData = {
-      ...baseData,
+    const utcData = buildWeatherResponse({
       timezone: "UTC",
       utcOffsetSeconds: 0,
-    };
+    });
     const fetcher = jest.fn().mockResolvedValue(utcData);
     setWeatherFetcher(fetcher);
 

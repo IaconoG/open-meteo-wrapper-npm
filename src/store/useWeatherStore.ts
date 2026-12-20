@@ -3,14 +3,15 @@ import { persist } from "zustand/middleware";
 import { produce } from "immer";
 import { fetchWeather } from "../services/weatherService";
 import { isFetchError } from "../utils/guards";
+import { getCurrentSeriesPoint } from "../utils/selectors";
 import {
-  DailyWeatherData,
   FetchWeatherProps,
-  HourlyWeatherData,
-  StructureWeatherData,
+  WeatherResponse,
   FetchError,
   ErrorType,
   MessageType,
+  HourlyValues,
+  WeatherPoint,
 } from "../types/weatherTypes";
 
 const MILLISECONDS_PER_SECOND = 1000;
@@ -26,57 +27,6 @@ function clearAutoRefreshTimer(): void {
   }
 }
 
-function getLocalHourKey(
-  timestampMs: number,
-  offsetSeconds?: number,
-  timeZone?: string,
-): number {
-  if (typeof offsetSeconds === "number" && Number.isFinite(offsetSeconds)) {
-    return Math.floor(
-      (timestampMs + offsetSeconds * MILLISECONDS_PER_SECOND) /
-        MILLISECONDS_PER_HOUR,
-    );
-  }
-
-  if (timeZone) {
-    try {
-      const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        hourCycle: "h23",
-      }).formatToParts(new Date(timestampMs));
-
-      const read = (type: Intl.DateTimeFormatPartTypes): number => {
-        const part = parts.find((item) => item.type === type);
-        return part ? Number(part.value) : NaN;
-      };
-
-      const year = read("year");
-      const month = read("month");
-      const day = read("day");
-      const hour = read("hour");
-      if ([year, month, day, hour].every(Number.isFinite)) {
-        return Date.UTC(year, month - 1, day, hour) / MILLISECONDS_PER_HOUR;
-      }
-    } catch {
-      // Invalid timezone: fall back to runtime-local components below.
-    }
-  }
-
-  const date = new Date(timestampMs);
-  return (
-    Date.UTC(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate(),
-      date.getHours(),
-    ) / MILLISECONDS_PER_HOUR
-  );
-}
-
 function millisecondsUntilNextLocalMidnight(
   nowMs: number,
   utcOffsetSeconds: number,
@@ -90,7 +40,7 @@ function millisecondsUntilNextLocalMidnight(
 // Permite inyectar un fetcher para tests o para cambiar proveedor
 export type WeatherFetcher = (
   params: FetchWeatherProps,
-) => Promise<StructureWeatherData | FetchError>;
+) => Promise<WeatherResponse | FetchError>;
 // Usa un wrapper para permitir la inyección de un fetcher personalizado (útil para tests o cambios futuros de proveedor)
 let defaultFetcher: WeatherFetcher = (params) => fetchWeather(params);
 
@@ -103,7 +53,7 @@ export const setWeatherFetcher = (fetcher: WeatherFetcher) => {
  */
 interface WeatherState {
   /** Últimos datos meteorológicos obtenidos y organizados */
-  data: StructureWeatherData | null;
+  data: WeatherResponse | null;
   /** Indica si se está realizando una solicitud */
   loading: boolean;
   /** Último error producido en la consulta */
@@ -124,7 +74,7 @@ interface WeatherState {
  * `fetchWeather`: Realiza la consulta meteorológica y actualiza el estado.
  * `isLoading`, `hasError`, `getError`, `clearError`: Métodos para manejar el estado de carga y errores.
  * `setAutoRefresh`, `scheduleAutoRefresh`: Métodos para manejar la actualización automática de datos.
- * `getAllWeatherData`, `getCurrentDayWeather`, `getPastDayWeather`, `getForecastWeather`, `getCurrentHourWeather`: Selectores para acceder a los datos meteorológicos organizados.
+ * `getAllWeatherData`, `getCurrentHourWeather`: Selectores para acceder a los datos meteorológicos organizados.
  */
 interface WeatherActions {
   fetchWeather: (params: FetchWeatherProps) => Promise<void>;
@@ -134,11 +84,8 @@ interface WeatherActions {
   clearError: () => void;
   setAutoRefresh: (value: boolean) => void;
   scheduleAutoRefresh: () => void;
-  getAllWeatherData: () => StructureWeatherData | null;
-  getCurrentDayWeather: () => DailyWeatherData | null;
-  getPastDayWeather: () => DailyWeatherData[] | null;
-  getForecastWeather: () => DailyWeatherData[] | null;
-  getCurrentHourWeather: (nowMs?: number) => HourlyWeatherData | null;
+  getAllWeatherData: () => WeatherResponse | null;
+  getCurrentHourWeather: (nowMs?: number) => WeatherPoint<HourlyValues> | null;
 }
 
 /**
@@ -150,6 +97,11 @@ interface WeatherActions {
 function areFetchParamsEqual(a: FetchWeatherProps, b: FetchWeatherProps) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
+
+type PersistedWeatherState = Pick<
+  WeatherState,
+  "data" | "fetchParams" | "lastFetchTime" | "autoRefresh"
+>;
 
 export const useWeatherStore = create<WeatherState & WeatherActions>()(
   persist(
@@ -212,7 +164,7 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
           // Actualiza el estado con los datos obtenidos y la hora del fetch
           set(
             produce((draft) => {
-              draft.data = result as StructureWeatherData;
+              draft.data = result as WeatherResponse;
               draft.loading = false;
               draft.error = null;
               draft.lastFetchTime = Date.now(); // Cacheamos la hora de esta respuesta
@@ -277,11 +229,9 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
 
         clearAutoRefreshTimer();
 
-        const offsetSeconds =
-          typeof data.utcOffsetSeconds === "number" &&
-          Number.isFinite(data.utcOffsetSeconds)
-            ? data.utcOffsetSeconds
-            : 0;
+        const offsetSeconds = Number.isFinite(data.utcOffsetSeconds)
+          ? data.utcOffsetSeconds
+          : 0;
         const delayMs = millisecondsUntilNextLocalMidnight(
           Date.now(),
           offsetSeconds,
@@ -305,9 +255,6 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
 
       /** Devuelve todos los datos meteorológicos */
       getAllWeatherData: () => get().data,
-      getCurrentDayWeather: () => get().data?.currentDay || null,
-      getPastDayWeather: () => get().data?.pastDay || null,
-      getForecastWeather: () => get().data?.forecast || null,
 
       /**
        * Devuelve los datos meteorológicos de la hora actual.
@@ -316,30 +263,30 @@ export const useWeatherStore = create<WeatherState & WeatherActions>()(
        */
       getCurrentHourWeather(nowMs = Date.now()) {
         const { data } = get();
-        const hourly = data?.currentDay?.hourly;
+        const hourly = data?.hourly;
         if (!data || !hourly) return null;
 
-        const currentHourKey = getLocalHourKey(
-          nowMs,
-          data.utcOffsetSeconds,
-          data.timezone,
-        );
-
-        const currentHourWeather = hourly.find((hour) => {
-          if (!hour.hour) return false;
-          const hourMs = new Date(hour.hour.value).getTime();
-          if (!Number.isFinite(hourMs)) return false;
-          return (
-            getLocalHourKey(hourMs, data.utcOffsetSeconds, data.timezone) ===
-            currentHourKey
-          );
-        });
-        return currentHourWeather || null;
+        const offsetSeconds = Number.isFinite(data.utcOffsetSeconds)
+          ? data.utcOffsetSeconds
+          : 0;
+        return getCurrentSeriesPoint(hourly, nowMs, offsetSeconds);
       },
     }),
     {
       name: "weather-store",
-      partialize: (state) => ({
+      version: 2,
+      migrate: (persistedState, version): PersistedWeatherState => {
+        if (version < 2) {
+          return {
+            data: null,
+            fetchParams: null,
+            lastFetchTime: null,
+            autoRefresh: true,
+          };
+        }
+        return persistedState as PersistedWeatherState;
+      },
+      partialize: (state): PersistedWeatherState => ({
         data: state.data,
         fetchParams: state.fetchParams,
         lastFetchTime: state.lastFetchTime,
