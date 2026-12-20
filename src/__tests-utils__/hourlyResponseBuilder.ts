@@ -45,12 +45,26 @@ export function buildHourlyResponse({
     longitude: -58.4,
     timezone,
     utc_offset_seconds: offsetSeconds,
+    hourly_units: {
+      time: "unixtime",
+      temperature_2m: "°C",
+      weather_code: "wmo code",
+      wind_speed_10m: "km/h",
+      uv_index: "",
+    },
     hourly: {
       time,
       temperature_2m: temperatures,
       weather_code: temperatures.map(() => 0),
       wind_speed_10m: temperatures.map((value) => value / 2),
       uv_index: temperatures.map((value) => value % 8),
+    },
+    daily_units: {
+      time: "unixtime",
+      temperature_2m_max: "°C",
+      temperature_2m_min: "°C",
+      sunrise: "unixtime",
+      sunset: "unixtime",
     },
     daily: {
       time: dailyTime,

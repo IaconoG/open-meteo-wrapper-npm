@@ -4,6 +4,7 @@ import {
   CurrentParams,
   DailyParams,
   HourlyParams,
+  Minutely15Params,
 } from "../types/weatherTypes";
 import { WeatherData } from "../types/apiTypes";
 
@@ -42,26 +43,32 @@ describe("Open-Meteo contract - et0", () => {
     expect(url.searchParams.get("daily")).not.toContain("et0_reference");
   });
 
-  it("mapea et0_fao_evapotranspiration al modelo de dominio", () => {
+  it("mapea et0_fao_evapotranspiration al modelo de dominio con unidad cruda", () => {
     const raw: WeatherData = {
       latitude: 1,
       longitude: 2,
       timezone: "UTC",
       utc_offset_seconds: 0,
+      daily_units: {
+        time: "unixtime",
+        et0_fao_evapotranspiration: "mm",
+        temperature_2m_max: "°C",
+      },
       daily: {
         time: [0],
         et0_fao_evapotranspiration: [3.2],
         temperature_2m_max: [25],
-        temperature_2m_min: [10],
       },
     };
 
-    const result = new OpenMeteoAdapter().adapt(raw, 0, 0);
-
-    expect(result.currentDay.et0ReferenceEvapotranspiration).toEqual({
-      value: 3.2,
-      unit: "mm",
+    const result = new OpenMeteoAdapter().adapt(raw, {
+      latitude: 1,
+      longitude: 2,
+      daily: [DailyParams.Et0ReferenceEvapotranspiration],
     });
+
+    expect(result.daily?.values.et0_fao_evapotranspiration).toEqual([3.2]);
+    expect(result.daily?.units.et0_fao_evapotranspiration).toBe("mm");
   });
 
   it("no tiene valores duplicados en los enums de variables", () => {
@@ -69,6 +76,7 @@ describe("Open-Meteo contract - et0", () => {
       Object.values(DailyParams),
       Object.values(HourlyParams),
       Object.values(CurrentParams),
+      Object.values(Minutely15Params),
     ];
 
     for (const values of enums) {

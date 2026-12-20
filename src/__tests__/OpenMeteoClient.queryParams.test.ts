@@ -6,6 +6,7 @@ import {
   FetchError,
   FetchWeatherProps,
   MessageType,
+  Minutely15Params,
   WeatherQueryMode,
 } from "../types/weatherTypes";
 import fullHourlyResponse from "../__tests-utils__/fullHourlyResponse";
@@ -41,6 +42,10 @@ describe("OpenMeteoClient - parámetros de consulta", () => {
       latitude: 10,
       longitude: 20,
       timezone: "UTC",
+      minutely_15: [
+        Minutely15Params.Temperature,
+        Minutely15Params.Precipitation,
+      ],
       past_days: 2,
       forecast_days: 5,
       past_hours: 12,
@@ -57,12 +62,16 @@ describe("OpenMeteoClient - parámetros de consulta", () => {
 
     expect(url.searchParams.get("timezone")).toBe("UTC");
     expect(url.searchParams.get("timeformat")).toBe("unixtime");
+    expect(url.searchParams.get("minutely_15")).toBe(
+      "temperature_2m,precipitation",
+    );
     expect(url.searchParams.get("past_days")).toBe("2");
     expect(url.searchParams.get("forecast_days")).toBe("5");
     expect(url.searchParams.get("past_hours")).toBe("12");
     expect(url.searchParams.get("forecast_hours")).toBe("36");
     expect(url.searchParams.get("past_minutely_15")).toBe("1");
     expect(url.searchParams.get("forecast_minutely_15")).toBe("2");
+    expect(url.searchParams.get("current")).toBeNull();
     expect(url.searchParams.get("models")).toBe("ecmwf_ifs025,icon_seamless");
     expect(url.searchParams.get("cell_selection")).toBe("sea");
     expect(url.searchParams.get("elevation")).toBe("120.5");
@@ -81,6 +90,7 @@ describe("OpenMeteoClient - parámetros de consulta", () => {
       end_date: "2026-12-19",
       start_hour: "2026-12-18T06:00",
       end_hour: "2026-12-18T18:00",
+      minutely_15: [Minutely15Params.Temperature],
       start_minutely_15: "2026-12-18T06:15",
       end_minutely_15: "2026-12-18T18:45",
       models: ["gfs_seamless"],
@@ -91,6 +101,7 @@ describe("OpenMeteoClient - parámetros de consulta", () => {
     expect(url.searchParams.get("end_date")).toBe("2026-12-19");
     expect(url.searchParams.get("start_hour")).toBe("2026-12-18T06:00");
     expect(url.searchParams.get("end_hour")).toBe("2026-12-18T18:00");
+    expect(url.searchParams.get("minutely_15")).toBe("temperature_2m");
     expect(url.searchParams.get("start_minutely_15")).toBe("2026-12-18T06:15");
     expect(url.searchParams.get("end_minutely_15")).toBe("2026-12-18T18:45");
     expect(url.searchParams.get("models")).toBe("gfs_seamless");
@@ -178,6 +189,10 @@ describe("OpenMeteoClient - parámetros de consulta", () => {
     ["forecast_hours en 0", { forecast_hours: 0 }],
     ["past_hours negativo", { past_hours: -2 }],
     ["forecast_minutely_15 no entero", { forecast_minutely_15: 1.5 }],
+    ["past_minutely_15 negativo", { past_minutely_15: -1 }],
+    ["minutely_15 no es arreglo", { minutely_15: "temperature_2m" }],
+    ["minutely_15 variable inválida", { minutely_15: ["temperature_99"] }],
+    ["past_minutely_15 sin minutely_15", { past_minutely_15: 1 }],
     [
       "cell_selection inválido",
       { cell_selection: "ocean" as unknown as "land" },
@@ -239,8 +254,16 @@ describe("OpenMeteoClient - parámetros de consulta", () => {
     [
       "start_minutely_15 posterior a end_minutely_15",
       {
+        minutely_15: ["temperature_2m"],
         start_minutely_15: "2026-12-18T18:00",
         end_minutely_15: "2026-12-18T06:00",
+      },
+    ],
+    [
+      "start_minutely_15 sin minutely_15",
+      {
+        start_minutely_15: "2026-12-18T06:00",
+        end_minutely_15: "2026-12-18T18:00",
       },
     ],
   ])(

@@ -1,9 +1,13 @@
 import { OpenMeteoAdapter } from "../services/adapters/OpenMeteoAdapter";
 import { buildHourlyResponse } from "../__tests-utils__/hourlyResponseBuilder";
-import { WeatherQueryMode } from "../types/weatherTypes";
+import {
+  DailyParams,
+  HourlyParams,
+  WeatherQueryMode,
+} from "../types/weatherTypes";
 
 describe("OpenMeteoAdapter - rendimiento", () => {
-  it("agrupa 24 días de hourly en tiempo lineal y sin Intl", () => {
+  it("adapta 24 días de hourly en tiempo lineal y sin Intl", () => {
     const raw = buildHourlyResponse({
       days: 24,
       offsetSeconds: -10800,
@@ -17,23 +21,36 @@ describe("OpenMeteoAdapter - rendimiento", () => {
       latitude: raw.latitude,
       longitude: raw.longitude,
       mode: WeatherQueryMode.ForecastLength,
+      hourly: [
+        HourlyParams.Temperature,
+        HourlyParams.WeatherCode,
+        HourlyParams.WindSpeed,
+        HourlyParams.UvIndex,
+      ],
+      daily: [
+        DailyParams.TemperatureMax,
+        DailyParams.TemperatureMin,
+        DailyParams.Sunrise,
+        DailyParams.Sunset,
+      ],
       past_days: 7,
       forecast_days: 16,
     });
     const elapsed = performance.now() - start;
 
-    expect(result.pastDay).toHaveLength(7);
-    expect(result.currentDay.hourly).toHaveLength(24);
-    expect(result.forecast).toHaveLength(16);
-    expect(result.currentDay.hourly?.[0].temperature?.value).toBe(0);
-    expect(result.forecast[15].hourly?.[23].temperature?.value).toBe(23);
+    expect(result.hourly?.time).toHaveLength(24 * 24);
+    expect(result.hourly?.values.temperature_2m).toHaveLength(24 * 24);
+    expect(result.hourly?.values.temperature_2m?.[0]).toBe(0);
+    expect(result.hourly?.values.temperature_2m?.[575]).toBe(23);
+    expect(result.daily?.time).toHaveLength(24);
+    expect(result.daily?.values.temperature_2m_max?.[23]).toBe(43);
     expect(toLocaleStringSpy).not.toHaveBeenCalled();
     expect(elapsed).toBeLessThan(1000);
 
     toLocaleStringSpy.mockRestore();
   });
 
-  it("agrupa 17 días hourly dentro del umbral", () => {
+  it("adapta 17 días hourly dentro del umbral", () => {
     const raw = buildHourlyResponse({ days: 17 });
     const adapter = new OpenMeteoAdapter();
 
@@ -42,11 +59,24 @@ describe("OpenMeteoAdapter - rendimiento", () => {
       latitude: raw.latitude,
       longitude: raw.longitude,
       mode: WeatherQueryMode.ForecastLength,
+      hourly: [
+        HourlyParams.Temperature,
+        HourlyParams.WeatherCode,
+        HourlyParams.WindSpeed,
+        HourlyParams.UvIndex,
+      ],
+      daily: [
+        DailyParams.TemperatureMax,
+        DailyParams.TemperatureMin,
+        DailyParams.Sunrise,
+        DailyParams.Sunset,
+      ],
       forecast_days: 16,
     });
     const elapsed = performance.now() - start;
 
-    expect(result.forecast).toHaveLength(16);
+    expect(result.hourly?.time).toHaveLength(17 * 24);
+    expect(result.daily?.time).toHaveLength(17);
     expect(elapsed).toBeLessThan(500);
   });
 });
