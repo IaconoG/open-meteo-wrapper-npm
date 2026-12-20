@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project follows Semantic Versioning.
 
+## [Unreleased]
+
+### Añadido
+
+- Soporte completo de `minutely_15`: `Minutely15Params`, consulta `minutely_15`, rangos `past_minutely_15`/`forecast_minutely_15` y `start_minutely_15`/`end_minutely_15`, validación, query builder, DTOs crudos y adaptador.
+- Contrato v2 de respuesta: `WeatherResponse` con `TimeSeries<TValues>` (`resolution`, `intervalSeconds`, `time` en epoch seconds, `values` alineados y `units`), `CurrentWeather` plano, `CurrentUnits`, `WeatherPoint` y `WindData` con `speed` opcional.
+- Validación de que `minutely_15` incluya variables cuando se especifica un rango `minutely_15`.
+- Documentación del contrato v2 y de `minutely_15` en `README.md`, `docs/types.md`, `docs/api-reference/fetchWeather.md` y `docs/constants.md`.
+
+### Cambiado
+
+- **Breaking:** `WeatherResponse` reemplaza a `StructureWeatherData`. Se eliminan `pastDay`, `currentDay`, `forecast` y los modelos anidados `WeatherValue`, `DateValue`, `TextValue` y `UVData`.
+- **Breaking:** los timestamps de `time` son epoch seconds (`number`) en lugar de objetos `Date`; cada serie conserva la alineación 1:1 entre `time` y `values`.
+- **Breaking:** los valores faltantes se representan como `null`; una variable no solicitada no aparece en `values` ni en `units`.
+- **Breaking:** se eliminan `UNITS` y las conversiones de unidades. Cada bloque expone las unidades crudas de Open-Meteo y `currentUnits` las del bloque actual.
+- **Breaking:** `current` solo se incluye si se solicita explícitamente; no hay parámetros current por defecto y los valores solicitados ausentes se representan como `null`.
+- **Breaking:** `past_minutely_15` y `forecast_minutely_15` aceptan enteros mayores o iguales a 0.
+- **Breaking:** `useWeather` deja de exponer `currentDay`, `pastDays` y `forecast`; `currentHour` es un `WeatherPoint<HourlyValues>` y el store persiste el estado con versión 2.
+- Se actualizan los exports públicos a los enums y tipos del contrato v2.
+
+### Eliminado
+
+- `UNITS`, `DEFAULT_CURRENT_PARAMS`, `StructureWeatherData`, `DailyWeatherData`, `HourlyWeatherData`, `CurrentWeatherData`, `WeatherValue`, `DateValue`, `TextValue` y `UVData`.
+
 ## [1.2.1] - 2026-12-19
 
 ### Cambiado

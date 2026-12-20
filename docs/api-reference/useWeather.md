@@ -4,22 +4,20 @@
 
 ### `useWeather`
 
-El hook `useWeather` permite manejar datos meteorológicos obtenidos de la API Open-Meteo. Utiliza el store global `useWeatherStore` (Zustand) con selectores atómicos para evitar re-renders innecesarios.
+El hook `useWeather` permite manejar datos meteorológicos obtenidos de la API Open-Meteo. Utiliza el store global
+`useWeatherStore` (Zustand) con selectores atómicos para evitar re-renders innecesarios.
 
 - Obtén más información sobre el uso del store en [useWeatherStore](./useWeatherStore.md).
 
-#### Retorno del hook:
+#### Retorno del hook
 
 El hook devuelve un objeto con las siguientes propiedades y acciones:
 
 <!-- prettier-ignore-start -->
 | Nombre | Tipo | Descripción |
 | ------ | ---- | ----------- |
-| `data` | `StructureWeatherData \| null` | Todos los datos meteorológicos obtenidos. |
-| `currentDay` | `DailyWeatherData \| null` | Datos del día actual. |
-| `pastDays` | `DailyWeatherData[] \| null` | Datos de los días pasados. |
-| `forecast` | `DailyWeatherData[] \| null` | Pronóstico de los próximos días. |
-| `currentHour` | `HourlyWeatherData \| null` | Datos de la hora local actual; se recalcula al cambiar de hora. |
+| `data` | `WeatherResponse \| null` | Todos los datos meteorológicos obtenidos. |
+| `currentHour` | `WeatherPoint<HourlyValues> \| null` | Punto de la serie horaria de la hora local actual; se recalcula al cambiar de hora. |
 | `isLoading` | `boolean` | Indica si la solicitud de datos meteorológicos está en curso. |
 | `error` | `FetchError \| null` | Error de la última solicitud, si existe. |
 | `fetchWeather` | `(params: FetchWeatherProps) => Promise<void>` | Obtiene datos meteorológicos según los parámetros indicados. |
@@ -27,23 +25,28 @@ El hook devuelve un objeto con las siguientes propiedades y acciones:
 | `clearError` | `() => void` | Limpia el error actual del store. |
 <!-- prettier-ignore-end -->
 
-#### Ejemplo de uso:
+`currentHour` contiene `time` en epoch seconds y `values` alineados con las variables horarias solicitadas. No
+existen `currentDay`, `pastDays` ni `forecast` en el contrato v2.
+
+#### Ejemplo de uso
 
 ```tsx
 import { useEffect } from "react";
 import {
   useWeather,
+  CurrentParams,
   HourlyParams,
   DailyParams,
 } from "@i-giann/open-meteo-wrapper";
 
 const WeatherComponent = () => {
-  const { data, isLoading, error, fetchWeather } = useWeather();
+  const { data, currentHour, isLoading, error, fetchWeather } = useWeather();
 
   useEffect(() => {
     void fetchWeather({
       latitude: 40.7128,
       longitude: -74.006,
+      current: [CurrentParams.Temperature, CurrentParams.WeatherCode],
       hourly: [HourlyParams.Temperature, HourlyParams.WeatherCode],
       daily: [DailyParams.TemperatureMax, DailyParams.TemperatureMin],
     });
@@ -55,8 +58,14 @@ const WeatherComponent = () => {
   return (
     <div>
       <h1>Clima actual</h1>
-      <p>Temperatura máxima: {data?.currentDay.temperatureMax?.value}ºC</p>
-      <pre>{JSON.stringify(data?.currentDay.hourly, null, 2)}</pre>
+      <p>
+        Temperatura actual: {data?.current?.temperature_2m ?? "—"}{" "}
+        {data?.currentUnits?.temperature_2m}
+      </p>
+      <p>
+        Hora actual: {currentHour?.time ?? "—"} · Temperatura:{" "}
+        {currentHour?.values.temperature_2m ?? "—"}
+      </p>
     </div>
   );
 };
@@ -64,4 +73,5 @@ const WeatherComponent = () => {
 export default WeatherComponent;
 ```
 
-> **Nota:** `currentHour` se recalcula en cada cambio de hora local usando `utcOffsetSeconds` de los datos. El hook no se suscribe a cambios no seleccionados del store (por ejemplo, `lastFetchTime`).
+> **Nota:** `currentHour` se recalcula en cada cambio de hora local usando `utcOffsetSeconds` de los datos. El hook
+> no se suscribe a cambios no seleccionados del store (por ejemplo, `lastFetchTime`).
