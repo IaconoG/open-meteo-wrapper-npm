@@ -19,13 +19,14 @@ export { fetchWeather } from "./services/weatherService";
 /**
  * @module types/weatherTypes
  * Este módulo contiene las propiedades necesarias para realizar una solicitud de datos
- * meteorológicos.
+ * meteorológicos y el contrato de respuesta normalizada.
  */
 // Export enums as runtime values
 export {
   DailyParams,
   HourlyParams,
   CurrentParams,
+  Minutely15Params,
   WeatherQueryMode,
   MessageType,
   ErrorType,
@@ -37,20 +38,24 @@ export {
 export type {
   BaseFetchWeatherProps,
   ForecastLengthFetchWeatherProps,
-  FetchWeatherProps,
-  CurrentWeatherData,
   TimeIntervalFetchWeatherProps,
-  StructureWeatherData,
+  FetchWeatherProps,
   FetchError,
   CellSelection,
   TemperatureUnit,
   WindSpeedUnit,
   PrecipitationUnit,
-  DailyWeatherData,
-  HourlyWeatherData,
-  WeatherValue,
-  DateValue,
-  TextValue,
+  SeriesResolution,
+  SeriesValues,
+  SeriesUnits,
+  TimeSeries,
+  Minutely15Values,
+  HourlyValues,
+  DailyValues,
+  CurrentWeather,
+  CurrentUnits,
+  WeatherResponse,
+  WeatherPointValues,
+  WeatherPoint,
   WindData,
-  UVData,
 } from "./types/weatherTypes";
