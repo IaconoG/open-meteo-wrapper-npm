@@ -21,6 +21,35 @@ describe("exports runtime del entrypoint", () => {
     expect(weatherApi.ErrorType.API_ERROR).toBe("api_error");
   });
 
+  it("expone el guard de errores y los selectores puros en runtime", () => {
+    for (const name of [
+      "isFetchError",
+      "selectDayView",
+      "selectCurrent",
+      "selectPast",
+      "selectFuture",
+      "getCurrentSeriesPoint",
+      "getSeriesPoint",
+      "getSeriesLocalDays",
+      "getLocalDayKey",
+      "getResolutionIntervalSeconds",
+      "getWindAt",
+    ] as const) {
+      expect(typeof weatherApi[name]).toBe("function");
+    }
+
+    expect(
+      weatherApi.isFetchError({
+        error: "Error",
+        type: "warning",
+        errorType: "api_error",
+      }),
+    ).toBe(true);
+    expect(weatherApi.isFetchError({ latitude: 10, longitude: 20 })).toBe(
+      false,
+    );
+  });
+
   it("mantiene los valores esperados en los enums UV, WMO y minutely_15", () => {
     expect(UvRiskLevels.MODERATE).toBe("Moderado");
     expect(UvRiskLevels.UNKNOWN).toBe("Desconocido");

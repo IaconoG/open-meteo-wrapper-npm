@@ -1,15 +1,23 @@
 import {
+  CurrentWeather,
+  HourlyValues,
+  Minutely15Values,
   SeriesResolution,
+  SeriesUnits,
+  SeriesValues,
   TimeSeries,
   WeatherPoint,
+  WeatherResponse,
   WindData,
 } from "../types/weatherTypes";
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const SECONDS_PER_HOUR = 60 * 60;
 const SECONDS_PER_MINUTE = 60;
+const MILLISECONDS_PER_SECOND = 1000;
 
 const MINUTELY_15_INTERVAL_SECONDS = 15 * SECONDS_PER_MINUTE;
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export interface LocalDaySlice {
   dayKey: number;
@@ -17,6 +25,17 @@ export interface LocalDaySlice {
   endEpochSeconds: number;
   indices: number[];
 }
+
+export type LocalDayInput = number | Date | string;
+
+export interface LocalDaySeries<TValues> extends TimeSeries<TValues> {
+  dayKey: number;
+  startEpochSeconds: number;
+  endEpochSeconds: number;
+}
+
+export type SelectedCurrent =
+  CurrentWeather | WeatherPoint<HourlyValues> | WeatherPoint<Minutely15Values>;
 
 export function getLocalDayKey(
   epochSeconds: number,
@@ -169,4 +188,179 @@ export function getWindAt<TValues>(
   }
 
   return Object.keys(wind).length > 0 ? wind : undefined;
+}
+
+function sliceSeries<TValues>(
+  series: TimeSeries<TValues>,
+  indices: readonly number[],
+): TimeSeries<TValues> {
+  const validIndices = indices.filter(
+    (index) => index >= 0 && index < series.time.length,
+  );
+  const values: Record<string, Array<number | null>> = {};
+  for (const [key, array] of Object.entries(series.values)) {
+    if (!Array.isArray(array)) continue;
+    values[key] = validIndices.map((index) => {
+      const value = (array as Array<number | null | undefined>)[index];
+      return value === undefined ? null : value;
+    });
+  }
+
+  const units: Record<string, string> = {};
+  for (const [key, unit] of Object.entries(series.units)) {
+    if (key in values && typeof unit === "string") {
+      units[key] = unit;
+    }
+  }
+
+  return {
+    resolution: series.resolution,
+    ...(series.intervalSeconds !== undefined
+      ? { intervalSeconds: series.intervalSeconds }
+      : {}),
+    time: validIndices.map((index) => series.time[index]),
+    values: values as unknown as SeriesValues<TValues>,
+    units: units as unknown as SeriesUnits<TValues>,
+  };
+}
+
+function resolveLocalDayKey(
+  input: LocalDayInput,
+  offsetSeconds: number,
+): number | null {
+  if (typeof input === "number") {
+    return Number.isFinite(input) ? Math.trunc(input) : null;
+  }
+
+  if (input instanceof Date) {
+    const milliseconds = input.getTime();
+    if (!Number.isFinite(milliseconds)) return null;
+    return getLocalDayKey(
+      Math.floor(milliseconds / MILLISECONDS_PER_SECOND),
+      offsetSeconds,
+    );
+  }
+
+  const match = DATE_ONLY_PATTERN.exec(input);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utcMilliseconds = Date.UTC(year, month - 1, day);
+  const date = new Date(utcMilliseconds);
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return Math.floor(
+    utcMilliseconds / (SECONDS_PER_DAY * MILLISECONDS_PER_SECOND),
+  );
+}
+
+export function selectDayView<TValues>(
+  series: TimeSeries<TValues>,
+  day: LocalDayInput,
+  offsetSeconds: number,
+): LocalDaySeries<TValues> | null {
+  const dayKey = resolveLocalDayKey(day, offsetSeconds);
+  if (dayKey === null) return null;
+
+  const indices = getSeriesDayIndices(series, offsetSeconds, dayKey);
+  if (indices.length === 0) return null;
+
+  const startEpochSeconds = dayKey * SECONDS_PER_DAY - offsetSeconds;
+  return {
+    ...sliceSeries(series, indices),
+    dayKey,
+    startEpochSeconds,
+    endEpochSeconds: startEpochSeconds + SECONDS_PER_DAY,
+  };
+}
+
+export function selectPast<TValues>(
+  series: TimeSeries<TValues>,
+  nowMs: number,
+  offsetSeconds: number,
+): TimeSeries<TValues> {
+  const currentIndex = findSeriesIndexForNow(series, nowMs, offsetSeconds);
+  const nowSeconds = Math.floor(nowMs / MILLISECONDS_PER_SECOND);
+  const indices: number[] = [];
+
+  for (let index = 0; index < series.time.length; index++) {
+    const isPast =
+      currentIndex === null
+        ? series.time[index] <= nowSeconds
+        : index < currentIndex;
+    if (isPast) indices.push(index);
+  }
+
+  return sliceSeries(series, indices);
+}
+
+export function selectFuture<TValues>(
+  series: TimeSeries<TValues>,
+  nowMs: number,
+  offsetSeconds: number,
+): TimeSeries<TValues> {
+  const currentIndex = findSeriesIndexForNow(series, nowMs, offsetSeconds);
+  const nowSeconds = Math.floor(nowMs / MILLISECONDS_PER_SECOND);
+  const indices: number[] = [];
+
+  for (let index = 0; index < series.time.length; index++) {
+    const isFuture =
+      currentIndex === null
+        ? series.time[index] > nowSeconds
+        : index > currentIndex;
+    if (isFuture) indices.push(index);
+  }
+
+  return sliceSeries(series, indices);
+}
+
+function isTimeSeries(
+  source: TimeSeries<unknown> | WeatherResponse,
+): source is TimeSeries<unknown> {
+  return (
+    "resolution" in source &&
+    "time" in source &&
+    Array.isArray((source as TimeSeries<unknown>).time)
+  );
+}
+
+export function selectCurrent<TValues>(
+  series: TimeSeries<TValues>,
+  nowMs?: number,
+  offsetSeconds?: number,
+): WeatherPoint<TValues> | null;
+export function selectCurrent(
+  response: WeatherResponse,
+  nowMs?: number,
+): SelectedCurrent | null;
+export function selectCurrent(
+  source: TimeSeries<unknown> | WeatherResponse,
+  nowMs: number = Date.now(),
+  offsetSeconds: number = 0,
+): WeatherPoint<unknown> | SelectedCurrent | null {
+  if (isTimeSeries(source)) {
+    return getCurrentSeriesPoint(source, nowMs, offsetSeconds);
+  }
+
+  if (source.current) return source.current;
+  if (source.hourly) {
+    return getCurrentSeriesPoint(source.hourly, nowMs, source.utcOffsetSeconds);
+  }
+  if (source.minutely15) {
+    return getCurrentSeriesPoint(
+      source.minutely15,
+      nowMs,
+      source.utcOffsetSeconds,
+    );
+  }
+
+  return null;
 }

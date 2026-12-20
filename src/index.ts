@@ -17,6 +17,38 @@ export { useWeatherStore } from "./store/useWeatherStore";
 export { fetchWeather } from "./services/weatherService";
 
 /**
+ * @module utils/guards
+ * Guard runtime para discriminar `FetchError` de `WeatherResponse`.
+ */
+export { isFetchError } from "./utils/guards";
+
+/**
+ * @module utils/selectors
+ * Selectores puros para vistas derivadas de las series temporales.
+ */
+export {
+  findSeriesIndexForNow,
+  getCurrentSeriesPoint,
+  getLocalDayKey,
+  getResolutionIntervalSeconds,
+  getSeriesDayIndices,
+  getSeriesLocalDays,
+  getSeriesPoint,
+  getWindAt,
+  selectCurrent,
+  selectDayView,
+  selectFuture,
+  selectPast,
+} from "./utils/selectors";
+
+export type {
+  LocalDayInput,
+  LocalDaySeries,
+  LocalDaySlice,
+  SelectedCurrent,
+} from "./utils/selectors";
+
+/**
  * @module types/weatherTypes
  * Este módulo contiene las propiedades necesarias para realizar una solicitud de datos
  * meteorológicos y el contrato de respuesta normalizada.

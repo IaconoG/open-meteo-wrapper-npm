@@ -25,8 +25,10 @@ El hook devuelve un objeto con las siguientes propiedades y acciones:
 | `clearError` | `() => void` | Limpia el error actual del store. |
 <!-- prettier-ignore-end -->
 
-`currentHour` contiene `time` en epoch seconds y `values` alineados con las variables horarias solicitadas. No
-existen `currentDay`, `pastDays` ni `forecast` en el contrato v2.
+`currentHour` contiene `time` en epoch seconds y `values` alineados con las variables horarias solicitadas. Para
+vistas derivadas por día o por rango temporal usa los selectores puros exportados (`selectDayView`, `selectCurrent`,
+`selectPast`, `selectFuture`; consulta [selectores](./selectors.md)). No existen `currentDay`, `pastDays` ni
+`forecast` en el contrato v2.
 
 #### Ejemplo de uso
 

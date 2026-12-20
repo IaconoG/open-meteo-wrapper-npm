@@ -15,6 +15,7 @@ Un wrapper completo para la API de Open-Meteo que proporciona hooks de React y s
 - ✅ **Manejo de errores robusto**
 - ✅ **Auto-refresh programable**
 - ✅ **Selectores atómicos** en el hook y `currentHour` actualizado en cada cambio de hora local
+- ✅ **Selectores puros exportados** (`selectDayView`, `selectCurrent`, `selectPast`, `selectFuture`)
 - ✅ **Validación previa de parámetros** con errores estructurados
 - ✅ **Enums exportados en runtime** (parámetros, modos, errores, riesgo UV y descripciones WMO)
 - ✅ **Zero configuración** - funciona out-of-the-box
@@ -376,6 +377,7 @@ Visita la carpeta `docs/` (incluida en el paquete publicado) para ejemplos compl
 - [Referencia de `fetchWeather`](./docs/api-reference/fetchWeather.md)
 - [Referencia de `useWeather`](./docs/api-reference/useWeather.md)
 - [Referencia de `useWeatherStore`](./docs/api-reference/useWeatherStore.md)
+- [Referencia de selectores puros](./docs/api-reference/selectors.md)
 - [Guía de actualización](./docs/UPGRADE_GUIDE.md)
 - [Historial de cambios](./CHANGELOG.md)
 

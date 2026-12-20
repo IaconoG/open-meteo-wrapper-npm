@@ -21,6 +21,17 @@ const runtimeExports = [
   "ErrorType",
   "UvRiskLevels",
   "WeatherDescriptions",
+  "isFetchError",
+  "selectDayView",
+  "selectCurrent",
+  "selectPast",
+  "selectFuture",
+  "getCurrentSeriesPoint",
+  "getSeriesPoint",
+  "getSeriesLocalDays",
+  "getLocalDayKey",
+  "getResolutionIntervalSeconds",
+  "getWindAt",
 ];
 
 const expectedEnumValues = [
