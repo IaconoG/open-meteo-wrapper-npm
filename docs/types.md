@@ -10,6 +10,9 @@ exportados y la forma normalizada de `WeatherResponse`.
 - `WeatherResponse` contiene solo los bloques solicitados que la API devolvió.
 - Cada bloque (`minutely15`, `hourly`, `daily`) es una `TimeSeries` con `time` y `values` alineados 1:1.
 - `time` son instantes absolutos en **epoch seconds**. El cliente siempre envía `timeformat=unixtime`.
+- `utcOffsetSeconds` es el offset de la zona horaria resuelto por Open-Meteo al momento del request y se mantiene
+  fijo en toda la respuesta. Los cambios de horario de verano dentro del rango solicitado no se aplican; para
+  conversiones locales con DST usa `timezone` en tu aplicación.
 - Un valor ausente en la API se representa como `null`; nunca se rellena ni se fabrica.
 - Una variable no solicitada no aparece en `values` ni en `units`.
 - Las unidades son las crudas de Open-Meteo (`minutely_15_units`, `hourly_units`, `daily_units`,
@@ -56,8 +59,8 @@ exportados y la forma normalizada de `WeatherResponse`.
 | `forecast_days` | number | Sí | Días de pronóstico (entero entre 0 y 16). Por defecto 7. |
 | `past_hours` | number | Sí | Horas pasadas (entero mayor que 0). |
 | `forecast_hours` | number | Sí | Horas de pronóstico (entero mayor que 0). |
-| `past_minutely_15` | number | Sí | Días de datos 15-minutales pasados (entero mayor o igual a 0). |
-| `forecast_minutely_15` | number | Sí | Días de datos 15-minutales de pronóstico (entero mayor o igual a 0). |
+| `past_minutely_15` | number | Sí | Pasos de 15 minutos pasados (entero entre 0 y 8832). |
+| `forecast_minutely_15` | number | Sí | Pasos de 15 minutos de pronóstico (entero entre 0 y 1536). |
 <!-- prettier-ignore-end -->
 
 #### Modo `time_interval`
@@ -132,6 +135,16 @@ Variables disponibles para `minutely_15`. Open-Meteo devuelve estos datos cada 1
 | `WindGusts`                | `wind_gusts_10m`            |
 | `UvIndex`                  | `uv_index`                  |
 | `IsDay`                    | `is_day`                    |
+
+`minutely_15` no se solicita por defecto y no tiene variables por defecto. Los rangos
+`past_minutely_15`/`forecast_minutely_15` y `start_minutely_15`/`end_minutely_15` se expresan en pasos de
+15 minutos (96 = 1 día) y requieren al menos una variable en `minutely_15`.
+
+La disponibilidad de datos nativos de 15 minutos depende de la ubicación y de los `models` solicitados: NOAA RRFS
+cubre Norteamérica y DWD ICON-D2 / ICON-D2 RUC y Météo-France AROME cubren partes de Europa central. Donde el
+modelo solo publica datos horarios, Open-Meteo interpola a intervalos de 15 minutos; esos valores no son
+observaciones nativas. El offset `utcOffsetSeconds` es fijo por request, por lo que los cambios de horario de
+verano dentro del rango no se reflejan en el agrupamiento por día local.
 
 ### HourlyParams
 
@@ -221,7 +234,7 @@ Variables disponibles para `current`.
 | `latitude` | number | No | Latitud devuelta por Open-Meteo. |
 | `longitude` | number | No | Longitud devuelta por Open-Meteo. |
 | `timezone` | string | No | Zona horaria de la respuesta. |
-| `utcOffsetSeconds` | number | No | Offset fijo de la zona horaria en segundos. |
+| `utcOffsetSeconds` | number | No | Offset fijo de la zona horaria en segundos, resuelto al momento del request. |
 | `elevation` | number | Sí | Elevación devuelta por la API. |
 | `current` | CurrentWeather | Sí | Bloque actual, solo si se solicitó y existe. |
 | `currentUnits` | CurrentUnits | Sí | Unidades crudas del bloque actual. |

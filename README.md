@@ -16,6 +16,7 @@ Un wrapper completo para la API de Open-Meteo que proporciona hooks de React y s
 - ✅ **Auto-refresh programable**
 - ✅ **Selectores atómicos** en el hook y `currentHour` actualizado en cada cambio de hora local
 - ✅ **Selectores puros exportados** (`selectDayView`, `selectCurrent`, `selectPast`, `selectFuture`)
+- ✅ **Guard `isFetchError`** para discriminar `WeatherResponse` de `FetchError`
 - ✅ **Validación previa de parámetros** con errores estructurados
 - ✅ **Enums exportados en runtime** (parámetros, modos, errores, riesgo UV y descripciones WMO)
 - ✅ **Zero configuración** - funciona out-of-the-box
@@ -141,6 +142,29 @@ automáticamente al cambiar la hora local (usando `utcOffsetSeconds` de los dato
 para no re-renderizar ante cambios de campos que no consume (por ejemplo, `lastFetchTime` o `fetchParams`). El store
 tampoco persiste `data` en el navegador; solo la configuración `autoRefresh`.
 
+Para vistas derivadas por día, hora actual, pasado o futuro usa los selectores puros:
+
+```typescript
+import {
+  selectCurrent,
+  selectDayView,
+  selectFuture,
+  selectPast,
+} from "@i-giann/open-meteo-wrapper";
+
+const hourly = data?.hourly;
+if (!hourly) return;
+
+const today = selectDayView(hourly, "2025-01-01", data.utcOffsetSeconds);
+const current = selectCurrent(data);
+const nowMs = Date.now();
+const past = selectPast(hourly, nowMs, data.utcOffsetSeconds);
+const future = selectFuture(hourly, nowMs, data.utcOffsetSeconds);
+```
+
+Consulta la [referencia de selectores](./docs/api-reference/selectors.md) para las variantes y los selectores de
+bajo nivel.
+
 ### fetchWeather Service
 
 ```typescript
@@ -165,10 +189,10 @@ const result = await fetchWeather({
   // Solo modo forecast_length (valor por defecto)
   past_days?: number,         // Entero 0-92
   forecast_days?: number,     // Entero 0-16
-  past_hours?: number,        // Entero > 0
-  forecast_hours?: number,    // Entero > 0
-  past_minutely_15?: number,  // Entero >= 0
-  forecast_minutely_15?: number, // Entero >= 0
+  past_hours?: number,        // Entero 1-2208
+  forecast_hours?: number,    // Entero 1-384
+  past_minutely_15?: number,  // Entero 0-8832 (pasos de 15 min)
+  forecast_minutely_15?: number, // Entero 0-1536 (pasos de 15 min)
 
   // Solo modo time_interval
   start_date?: string,        // Requerido: YYYY-MM-DD
@@ -192,6 +216,11 @@ El resultado exitoso es `WeatherResponse`:
 - Un hueco de la API se conserva como `null` y una variable no solicitada no aparece.
 - `current` es un bloque plano con `time` y solo existe si se solicita explícitamente.
 - `currentUnits` contiene las unidades crudas de las variables current solicitadas.
+- `utcOffsetSeconds` es el offset de la zona resuelto por Open-Meteo al momento del request y se mantiene fijo
+  en toda la respuesta, incluso si el rango cruza un cambio de horario de verano. Los selectores usan ese offset
+  fijo para agrupar por día local.
+
+El `timezone` por defecto es `"auto"`, que Open-Meteo resuelve a partir de las coordenadas.
 
 ## 🎯 Parámetros Disponibles
 
@@ -217,6 +246,21 @@ El resultado exitoso es `WeatherResponse`:
 - `Minutely15Params.WindGusts` (`wind_gusts_10m`) - Ráfagas de viento
 - `Minutely15Params.UvIndex` (`uv_index`) - Índice UV
 - `Minutely15Params.IsDay` (`is_day`) - Indicador de día/noche
+
+#### Disponibilidad y límites de `minutely_15`
+
+- Los datos nativos de 15 minutos solo están disponibles para modelos de alta resolución: NOAA RRFS en
+  Norteamérica y DWD ICON-D2 / ICON-D2 RUC y Météo-France AROME en partes de Europa central. La disponibilidad
+  depende de la ubicación y de los `models` solicitados.
+- Donde el modelo solo publica datos horarios, Open-Meteo interpola a intervalos de 15 minutos; esos valores no
+  son observaciones nativas de 15 minutos.
+- `minutely_15` no se solicita por defecto y no tiene variables por defecto. Si se indica un rango
+  `past_minutely_15`/`forecast_minutely_15` o `start_minutely_15`/`end_minutely_15`, hay que incluir al menos una
+  variable.
+- `past_minutely_15` y `forecast_minutely_15` se cuentan en pasos de 15 minutos (96 pasos = 1 día), con máximos
+  de 8832 y 1536 respectivamente.
+- `utcOffsetSeconds` es un offset fijo por request: los cambios de horario de verano dentro del rango no se
+  aplican al agrupamiento por día local.
 
 ### Parámetros Horarios (HourlyParams)
 
@@ -301,7 +345,9 @@ setAutoRefresh(true); // Actualización automática a medianoche
 
 ### Caché personalizado
 
-El hook incluye caché inteligente de 10 minutos por defecto.
+El store incluye caché inteligente de 10 minutos por defecto. El store persiste solo `autoRefresh` (versión `3`
+del almacenamiento); `data`, `fetchParams` y `lastFetchTime` no se guardan, así que después de recargar hay que
+volver a llamar a `fetchWeather`.
 
 ## ✅ Best Practices
 
@@ -322,15 +368,20 @@ fetchWeather({
 ### 2. Manejo de errores
 
 ```typescript
+import { isFetchError } from "@i-giann/open-meteo-wrapper";
+
 const result = await fetchWeather({ latitude: 0, longitude: 0 });
 
-if ("error" in result) {
+if (isFetchError(result)) {
   console.error(`${result.type}: ${result.error}`);
   return;
 }
 
 console.log("Datos obtenidos:", result);
 ```
+
+`isFetchError` también discrimina `FetchError` de `WeatherResponse` sin lanzar excepciones; `"error" in result`
+sigue funcionando.
 
 ### 3. Parámetros opcionales
 
@@ -341,8 +392,8 @@ fetchWeather({
   timezone: "America/New_York", // Por defecto: auto
   past_days: 1, // Datos históricos
   forecast_days: 7, // Pronóstico a futuro
-  past_minutely_15: 1, // Datos 15-minutales pasados
-  forecast_minutely_15: 1, // Datos 15-minutales de pronóstico
+  past_minutely_15: 1, // Pasos de 15 min pasados (96 = 1 día)
+  forecast_minutely_15: 1, // Pasos de 15 min de pronóstico (96 = 1 día)
   minutely_15: [Minutely15Params.Precipitation],
 });
 ```

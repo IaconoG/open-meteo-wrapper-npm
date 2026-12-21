@@ -75,6 +75,13 @@ se hace comparando el epoch de cada punto contra `nowMs`.
 | `getCurrentSeriesPoint(series, nowMs, offsetSeconds)` | Punto del bucket actual o `null`.                                         |
 | `getWindAt(series, index)`                            | `WindData` con solo las propiedades presentes; no fabrica `speed`.        |
 
+## Tipos exportados
+
+El entrypoint exporta los tipos `LocalDayInput` (`number | Date | string`), `LocalDaySeries<TValues>`,
+`LocalDaySlice` y `SelectedCurrent`. `LocalDaySeries` extiende `TimeSeries<TValues>` con `dayKey`,
+`startEpochSeconds` y `endEpochSeconds`; `SelectedCurrent` es la unión de `CurrentWeather`,
+`WeatherPoint<HourlyValues>` y `WeatherPoint<Minutely15Values>`.
+
 ## `isFetchError`
 
 ```typescript

@@ -76,6 +76,12 @@ El servicio devuelve un `WeatherResponse` o un `FetchError` si la consulta no es
 1:1 (con `null` en los huecos reales) y `units` crudas de Open-Meteo. `current` es un bloque plano con `time` y solo
 existe si se solicita.
 
+`minutely_15` no se pide por defecto y su disponibilidad depende de la ubicación y de los `models` solicitados: los
+datos nativos de 15 minutos provienen de NOAA RRFS en Norteamérica y de DWD ICON-D2 / ICON-D2 RUC y Météo-France
+AROME en partes de Europa central; donde solo hay datos horarios, Open-Meteo interpola a 15 minutos. Los rangos
+`past_minutely_15`/`forecast_minutely_15` se cuentan en pasos de 15 minutos (96 = 1 día). El offset
+`utcOffsetSeconds` es fijo por request y no aplica cambios de horario de verano dentro del rango.
+
 ### Uso avanzado con `fetchWeather` (Type Safe con Enums)
 
 Estos ejemplos muestran cómo configurar parámetros opcionales y la estructura de la salida esperada.
@@ -115,7 +121,7 @@ Salida esperada (resumida):
   "latitude": 40.7128,
   "longitude": -74.006,
   "timezone": "America/New_York",
-  "utcOffsetSeconds": -10800,
+  "utcOffsetSeconds": -18000,
   "hourly": {
     "resolution": "hourly",
     "intervalSeconds": 3600,
@@ -179,7 +185,7 @@ async function getWeatherWithOptions() {
     timezone: "America/New_York",
     temperature_unit: "fahrenheit",
     past_days: 1,
-    forecast_minutely_15: 1,
+    forecast_minutely_15: 96, // 96 pasos de 15 minutos = 1 día
   });
 
   if ("error" in weatherData) {

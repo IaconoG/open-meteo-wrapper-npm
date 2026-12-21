@@ -22,10 +22,10 @@ cuando se necesita obtener datos sin utilizar hooks.
 | `mode` | `WeatherQueryMode` | (Opcional) Modo de consulta. Valor por defecto: `forecast_length`. |
 | `past_days` | `number` | (Opcional) Días pasados (entero 0-92). Válido en modo `forecast_length`. |
 | `forecast_days` | `number` | (Opcional) Días de pronóstico (entero 0-16). Válido en modo `forecast_length`. |
-| `past_hours` | `number` | (Opcional) Horas pasadas (entero > 0). Válido en modo `forecast_length`. |
-| `forecast_hours` | `number` | (Opcional) Horas de pronóstico (entero > 0). Válido en modo `forecast_length`. |
-| `past_minutely_15` | `number` | (Opcional) Días de datos 15-minutales pasados (entero >= 0). Válido en modo `forecast_length`. |
-| `forecast_minutely_15` | `number` | (Opcional) Días de datos 15-minutales de pronóstico (entero >= 0). Válido en modo `forecast_length`. |
+| `past_hours` | `number` | (Opcional) Horas pasadas (entero 1-2208). Válido en modo `forecast_length`. |
+| `forecast_hours` | `number` | (Opcional) Horas de pronóstico (entero 1-384). Válido en modo `forecast_length`. |
+| `past_minutely_15` | `number` | (Opcional) Pasos de 15 minutos pasados (entero 0-8832). Válido en modo `forecast_length`. |
+| `forecast_minutely_15` | `number` | (Opcional) Pasos de 15 minutos de pronóstico (entero 0-1536). Válido en modo `forecast_length`. |
 | `start_date` | `string` | (Requerido en `time_interval`) Fecha de inicio `YYYY-MM-DD`. |
 | `end_date` | `string` | (Requerido en `time_interval`) Fecha de fin `YYYY-MM-DD`. |
 | `start_hour` | `string` | (Opcional) Inicio del intervalo por hora `YYYY-MM-DDTHH:mm`. Válido en modo `time_interval`. |
@@ -72,6 +72,17 @@ Antes de realizar la solicitud HTTP se validan:
 Si un parámetro es inválido, `fetchWeather` devuelve un `FetchError` con `status: 400`, `type: "warning"`,
 `errorType: "api_error"` y el detalle en `info`, sin llamar a la API.
 
+#### Disponibilidad de `minutely_15`
+
+- Los datos nativos de 15 minutos dependen de la ubicación y de los `models` solicitados: NOAA RRFS cubre
+  Norteamérica; DWD ICON-D2 / ICON-D2 RUC y Météo-France AROME cubren partes de Europa central.
+- Donde el modelo solo publica datos horarios, Open-Meteo interpola a intervalos de 15 minutos; esos valores no
+  son observaciones nativas de 15 minutos.
+- `past_minutely_15` y `forecast_minutely_15` se cuentan en pasos de 15 minutos (96 = 1 día), con máximos de 8832
+  y 1536. Si se especifica un rango `minutely_15`, `minutely_15` debe incluir al menos una variable.
+- `utcOffsetSeconds` es fijo por request: los cambios de horario de verano dentro del rango no se aplican al
+  agrupamiento por día local.
+
 #### Retorno
 
 El servicio devuelve `Promise<WeatherResponse | FetchError>`.
@@ -84,6 +95,8 @@ El servicio devuelve `Promise<WeatherResponse | FetchError>`.
 - `current` es un bloque plano con `time` y solo existe si se solicita. Sus valores faltantes son `null` y
   `currentUnits` incluye las unidades de las variables solicitadas.
 - `elevation` solo aparece si la API lo devuelve.
+- `utcOffsetSeconds` es el offset fijo resuelto al momento del request; los cambios de DST dentro del rango no se
+  aplican al agrupamiento por día local.
 
 #### Ejemplo de uso
 

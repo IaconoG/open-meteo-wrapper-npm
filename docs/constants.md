@@ -34,6 +34,9 @@ export const WEATHER_CONSTANTS = { ... } as const;
 
 `current` y `minutely_15` no tienen parámetros por defecto: solo se solicitan cuando el consumidor los incluye en la
 consulta. Si no se indica `timezone`, se envía `auto` y Open-Meteo resuelve la zona a partir de las coordenadas.
+El offset resultante (`utcOffsetSeconds`) es el de la zona al momento del request y se mantiene fijo en toda la
+respuesta; los cambios de horario de verano dentro del rango solicitado no se aplican al agrupamiento por día
+local.
 
 ## UV_RISK_CONFIG
 
@@ -114,3 +117,7 @@ Los valores no se convierten de forma silenciosa. Por ejemplo, `visibility` se e
 `daylight_duration` en segundos, tal como los devuelve la API. Los parámetros `temperature_unit`,
 `wind_speed_unit` y `precipitation_unit` se reenvían a Open-Meteo y las etiquetas de unidad reflejan la respuesta
 real.
+
+`minutely_15` depende de la ubicación y de los `models` solicitados. Los datos nativos de 15 minutos provienen de
+NOAA RRFS (Norteamérica) y de DWD ICON-D2 / ICON-D2 RUC y Météo-France AROME (partes de Europa central); donde solo
+hay datos horarios, Open-Meteo interpola a 15 minutos.
