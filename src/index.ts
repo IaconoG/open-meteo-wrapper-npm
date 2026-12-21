@@ -17,15 +17,48 @@ export { useWeatherStore } from "./store/useWeatherStore";
 export { fetchWeather } from "./services/weatherService";
 
 /**
+ * @module utils/guards
+ * Guard runtime para discriminar `FetchError` de `WeatherResponse`.
+ */
+export { isFetchError } from "./utils/guards";
+
+/**
+ * @module utils/selectors
+ * Selectores puros para vistas derivadas de las series temporales.
+ */
+export {
+  findSeriesIndexForNow,
+  getCurrentSeriesPoint,
+  getLocalDayKey,
+  getResolutionIntervalSeconds,
+  getSeriesDayIndices,
+  getSeriesLocalDays,
+  getSeriesPoint,
+  getWindAt,
+  selectCurrent,
+  selectDayView,
+  selectFuture,
+  selectPast,
+} from "./utils/selectors";
+
+export type {
+  LocalDayInput,
+  LocalDaySeries,
+  LocalDaySlice,
+  SelectedCurrent,
+} from "./utils/selectors";
+
+/**
  * @module types/weatherTypes
  * Este módulo contiene las propiedades necesarias para realizar una solicitud de datos
- * meteorológicos.
+ * meteorológicos y el contrato de respuesta normalizada.
  */
 // Export enums as runtime values
 export {
   DailyParams,
   HourlyParams,
   CurrentParams,
+  Minutely15Params,
   WeatherQueryMode,
   MessageType,
   ErrorType,
@@ -37,20 +70,24 @@ export {
 export type {
   BaseFetchWeatherProps,
   ForecastLengthFetchWeatherProps,
-  FetchWeatherProps,
-  CurrentWeatherData,
   TimeIntervalFetchWeatherProps,
-  StructureWeatherData,
+  FetchWeatherProps,
   FetchError,
   CellSelection,
   TemperatureUnit,
   WindSpeedUnit,
   PrecipitationUnit,
-  DailyWeatherData,
-  HourlyWeatherData,
-  WeatherValue,
-  DateValue,
-  TextValue,
+  SeriesResolution,
+  SeriesValues,
+  SeriesUnits,
+  TimeSeries,
+  Minutely15Values,
+  HourlyValues,
+  DailyValues,
+  CurrentWeather,
+  CurrentUnits,
+  WeatherResponse,
+  WeatherPointValues,
+  WeatherPoint,
   WindData,
-  UVData,
 } from "./types/weatherTypes";

@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project follows Semantic Versioning.
 
+## [2.0.0] - 2026-12-21
+
+### Añadido
+
+- Soporte completo de `minutely_15`: `Minutely15Params`, consulta `minutely_15`, rangos `past_minutely_15`/`forecast_minutely_15` (en pasos de 15 minutos, 0-8832 y 0-1536) y `start_minutely_15`/`end_minutely_15`, validación, query builder, DTOs crudos y adaptador.
+- Contrato v2 de respuesta: `WeatherResponse` con `TimeSeries<TValues>` (`resolution`, `intervalSeconds`, `time` en epoch seconds, `values` alineados y `units`), `CurrentWeather` plano, `CurrentUnits`, `WeatherPoint` y `WindData` con `speed` opcional.
+- Validación de que `minutely_15` incluya variables cuando se especifica un rango `minutely_15`.
+- Selectores puros exportados: `selectDayView`, `selectCurrent`, `selectPast`, `selectFuture` y helpers de bajo nivel (`getLocalDayKey`, `getSeriesLocalDays`, `getSeriesDayIndices`, `getSeriesPoint`, `getResolutionIntervalSeconds`, `findSeriesIndexForNow`, `getCurrentSeriesPoint`, `getWindAt`).
+- Guard `isFetchError` exportado para discriminar `WeatherResponse` de `FetchError`.
+- `useWeather` expone `current`, el bloque `current` de `WeatherResponse`.
+- Cobertura de pruebas para `Europe/Berlin` y `Pacific/Auckland` con cruces de horario de verano dentro de una misma respuesta, respuestas con solo `minutely_15` y `time_interval` cruzando el día local actual.
+- Documentación del contrato v2 y de `minutely_15` (disponibilidad, interpolación y offset fijo por request) en `README.md`, `docs/types.md`, `docs/api-reference/fetchWeather.md`, `docs/api-reference/selectors.md` y `docs/constants.md`.
+
+### Cambiado
+
+- **Breaking:** `WeatherResponse` reemplaza a `StructureWeatherData`. Se eliminan `pastDay`, `currentDay`, `forecast` y los modelos anidados `WeatherValue`, `DateValue`, `TextValue` y `UVData`.
+- **Breaking:** los timestamps de `time` son epoch seconds (`number`) en lugar de objetos `Date`; cada serie conserva la alineación 1:1 entre `time` y `values`.
+- **Breaking:** los valores faltantes se representan como `null`; una variable no solicitada no aparece en `values` ni en `units`.
+- **Breaking:** se eliminan `UNITS` y las conversiones de unidades. Cada bloque expone las unidades crudas de Open-Meteo y `currentUnits` las del bloque actual.
+- **Breaking:** `timezone` por defecto pasa de `"America/Sao_Paulo"` a `"auto"`.
+- **Breaking:** `current` solo se incluye si se solicita explícitamente; no hay parámetros current por defecto y los valores solicitados ausentes se representan como `null`.
+- **Breaking:** `past_minutely_15` y `forecast_minutely_15` se validan como enteros entre 0 y 8832 y entre 0 y 1536, respectivamente.
+- **Breaking:** validación previa más estricta de rangos, fechas y horas (`start_hour`/`end_hour` y `start_minutely_15`/`end_minutely_15` dentro de `start_date`/`end_date`), `models`, `elevation`, unidades y `cell_selection`; un parámetro inválido devuelve `FetchError` con `status: 400`, `type: "warning"` y `errorType: "api_error"` sin llamar a la API.
+- **Breaking:** `useWeather` deja de exponer `currentDay`, `pastDays` y `forecast`; `currentHour` es un `WeatherPoint<HourlyValues>` y el store persiste con versión `3` solo `autoRefresh`. Los datos y parámetros persistidos por versiones anteriores se descartan y hay que volver a consultar.
+- El store ignora respuestas y errores de solicitudes superadas mediante un `requestId` creciente, invalida solicitudes en vuelo cuando responde la caché y solo actualiza `fetchParams`/`lastFetchTime` tras una respuesta exitosa.
+- `useWeather` usa selectores atómicos del store.
+- Se actualizan los exports públicos a los enums, tipos, selectores e `isFetchError` del contrato v2.
+- Se sincroniza `docs/UPGRADE_GUIDE.md` con la migración v1.2.1 → v2.0.0.
+
+### Eliminado
+
+- `UNITS`, `DEFAULT_CURRENT_PARAMS`, `StructureWeatherData`, `DailyWeatherData`, `HourlyWeatherData`, `CurrentWeatherData`, `WeatherValue`, `DateValue`, `TextValue` y `UVData`.
+
 ## [1.2.1] - 2026-12-19
 
 ### Cambiado

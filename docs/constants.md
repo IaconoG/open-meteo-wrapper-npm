@@ -1,6 +1,6 @@
 # Constantes
 
-Las constantes de este documento viven en `src/utils/constants.ts` y son **internas**: no se exportan desde el entrypoint público (`src/index.ts`) del paquete. Se documentan como referencia de los valores por defecto y las unidades que usa el adaptador.
+Las constantes de este documento viven en `src/utils/constants.ts` y son **internas**: no se exportan desde el entrypoint público (`src/index.ts`) del paquete. Se documentan como referencia de los valores por defecto que usa el servicio.
 
 ## BASE_URL
 
@@ -18,20 +18,25 @@ export const BASE_URL = "https://api.open-meteo.com/v1/forecast";
 
 `WEATHER_CONSTANTS`: Objeto que contiene los valores por defecto y límites de las solicitudes meteorológicas.
 
-| Clave                  | Valor                                                                              | Descripción                                    |
-| ---------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------- |
-| DEFAULT_TIMEZONE       | "America/Sao_Paulo"                                                                | Zona horaria por defecto.                      |
-| DEFAULT_HOURLY_PARAMS  | ["temperature_2m", "weather_code"]                                                 | Parámetros predeterminados por hora.           |
-| DEFAULT_DAILY_PARAMS   | ["temperature_2m_max", "temperature_2m_min"]                                       | Parámetros predeterminados por día.            |
-| DEFAULT_CURRENT_PARAMS | ["weather_code", "temperature_2m", "relative_humidity_2m", "apparent_temperature"] | Parámetros predeterminados para current.       |
-| DEFAULT_PAST_DAYS      | 0                                                                                  | Días pasados por defecto.                      |
-| DEFAULT_FORECAST_DAYS  | 7                                                                                  | Días de pronóstico por defecto.                |
-| DEFAULT_CACHE_DURATION | 600000                                                                             | Duración de caché por defecto (10 minutos).    |
-| REQUEST_TIMEOUT        | 10000                                                                              | Timeout de las solicitudes HTTP (10 segundos). |
+| Clave                  | Valor                                        | Descripción                                    |
+| ---------------------- | -------------------------------------------- | ---------------------------------------------- |
+| DEFAULT_TIMEZONE       | "auto"                                       | Zona horaria automática según las coordenadas. |
+| DEFAULT_HOURLY_PARAMS  | ["temperature_2m", "weather_code"]           | Parámetros predeterminados por hora.           |
+| DEFAULT_DAILY_PARAMS   | ["temperature_2m_max", "temperature_2m_min"] | Parámetros predeterminados por día.            |
+| DEFAULT_PAST_DAYS      | 0                                            | Días pasados por defecto.                      |
+| DEFAULT_FORECAST_DAYS  | 7                                            | Días de pronóstico por defecto.                |
+| DEFAULT_CACHE_DURATION | 600000                                       | Duración de caché por defecto (10 minutos).    |
+| REQUEST_TIMEOUT        | 10000                                        | Timeout de las solicitudes HTTP (10 segundos). |
 
 ```typescript
 export const WEATHER_CONSTANTS = { ... } as const;
 ```
+
+`current` y `minutely_15` no tienen parámetros por defecto: solo se solicitan cuando el consumidor los incluye en la
+consulta. Si no se indica `timezone`, se envía `auto` y Open-Meteo resuelve la zona a partir de las coordenadas.
+El offset resultante (`utcOffsetSeconds`) es el de la zona al momento del request y se mantiene fijo en toda la
+respuesta; los cambios de horario de verano dentro del rango solicitado no se aplican al agrupamiento por día
+local.
 
 ## UV_RISK_CONFIG
 
@@ -96,58 +101,23 @@ export const WMO_WEATHER_CODES: Record<number, WeatherDescriptions> = {
 };
 ```
 
-> Nota: Para conocer con más detalle las descripciones del tipo `WeatherDescriptions`, consulta la [documentación](./types.md#weatherdescriptions).
+> Nota: Para conocer con más detalle las descripciones del tipo `WeatherDescriptions`, consulta la [documentación](./types.md#weatherdescriptions-y-uvrisklevels).
 
-## UNITS
+## Unidades
 
-`UNITS`: Objeto que mapea las claves de los parámetros meteorológicos a las unidades que emite el adaptador.
+No existe una constante `UNITS`. El adaptador expone las unidades crudas que devuelve Open-Meteo para cada bloque
+solicitado:
 
-| Clave                       | Unidad   |
-| --------------------------- | -------- |
-| time                        | iso8601  |
-| hour                        | iso8601  |
-| temperature_2m              | ºC       |
-| temperature_2m_max          | ºC       |
-| temperature_2m_min          | ºC       |
-| apparent_temperature_max    | ºC       |
-| apparent_temperature_min    | ºC       |
-| dew_point_2m                | ºC       |
-| apparent_temperature        | ºC       |
-| relative_humidity_2m        | %        |
-| precipitation_probability   | %        |
-| precipitation               | mm       |
-| rain                        | mm       |
-| snowfall                    | cm       |
-| snow_depth                  | m        |
-| precipitation_sum           | mm       |
-| rain_sum                    | mm       |
-| snowfall_sum                | cm       |
-| precipitation_hours         | h        |
-| pressure_msl                | hPa      |
-| wind_speed_10m              | km/h     |
-| wind_direction_10m          | °        |
-| wind_gusts_10m              | km/h     |
-| wind_speed_10m_max          | km/h     |
-| wind_gusts_10m_max          | km/h     |
-| wind_direction_10m_dominant | °        |
-| surface_pressure            | hPa      |
-| cloud_cover                 | %        |
-| visibility                  | km       |
-| weather_code                | wmo code |
-| showers                     | mm       |
-| sunrise                     | iso8601  |
-| sunset                      | iso8601  |
-| daylight_duration           | h        |
-| sunshine_duration           | h        |
-| shortwave_radiation_sum     | MJ/m²    |
-| et0_fao_evapotranspiration  | mm       |
-| uv_index_max                | index    |
-| uv_index_clear_sky_max      | index    |
-| uv_index                    | index    |
-| is_day                      | flag     |
+- `minutely15.units` desde `minutely_15_units`.
+- `hourly.units` desde `hourly_units`.
+- `daily.units` desde `daily_units`.
+- `currentUnits` desde `current_units`, limitado a las variables solicitadas más `time`/`interval`.
 
-```typescript
-export const UNITS = { ... } as const;
-```
+Los valores no se convierten de forma silenciosa. Por ejemplo, `visibility` se expone en metros y
+`daylight_duration` en segundos, tal como los devuelve la API. Los parámetros `temperature_unit`,
+`wind_speed_unit` y `precipitation_unit` se reenvían a Open-Meteo y las etiquetas de unidad reflejan la respuesta
+real.
 
-> Nota: Open-Meteo devuelve `daylight_duration` y `sunshine_duration` en segundos y `visibility` en metros. El adaptador los convierte a horas y kilómetros respectivamente, por lo que los valores del modelo de dominio usan las unidades de esta tabla. Los parámetros `temperature_unit`, `wind_speed_unit` y `precipitation_unit` se reenvían a la API, pero el adaptador mantiene las etiquetas de unidad definidas en `UNITS`; esta limitación se revisa junto con las unidades canónicas en la versión 2.0.0.
+`minutely_15` depende de la ubicación y de los `models` solicitados. Los datos nativos de 15 minutos provienen de
+NOAA RRFS (Norteamérica) y de DWD ICON-D2 / ICON-D2 RUC y Météo-France AROME (partes de Europa central); donde solo
+hay datos horarios, Open-Meteo interpola a 15 minutos.

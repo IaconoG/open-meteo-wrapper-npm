@@ -29,28 +29,53 @@ export interface FetchError {
   info?: string;
 }
 
-// Parámetros meteorológicos disponibles en datos por hora
+// Parámetros meteorológicos disponibles en datos cada 15 minutos
+export enum Minutely15Params {
+  Temperature = "temperature_2m",
+  RelativeHumidity = "relative_humidity_2m",
+  DewPoint = "dew_point_2m",
+  ApparentTemperature = "apparent_temperature",
+  PrecipitationProbability = "precipitation_probability",
+  Precipitation = "precipitation",
+  Rain = "rain",
+  Showers = "showers",
+  Snowfall = "snowfall",
+  SnowDepth = "snow_depth",
+  WeatherCode = "weather_code",
+  PressureMsl = "pressure_msl",
+  SurfacePressure = "surface_pressure",
+  CloudCover = "cloud_cover",
+  Visibility = "visibility",
+  WindSpeed = "wind_speed_10m",
+  WindDirection = "wind_direction_10m",
+  WindGusts = "wind_gusts_10m",
+  UvIndex = "uv_index",
+  IsDay = "is_day",
+}
+
+// Parámetros meteorológicos disponibles en datos por hora.
+// Las unidades se exponen en `hourly.units` tal como las devuelve Open-Meteo.
 export enum HourlyParams {
-  Temperature = "temperature_2m", // En grados Celsius ºC
-  RelativeHumidity = "relative_humidity_2m", // En porcentaje %
-  DewPoint = "dew_point_2m", // En grados Celsius ºC (Punto rocio)
-  ApparentTemperature = "apparent_temperature", // En grados Celsius ºC (Sensación térmica)
-  PrecipitationProbability = "precipitation_probability", // En porcentaje %
-  Precipitation = "precipitation", // En milímetros mm
-  Rain = "rain", // En milímetros mm
-  Showers = "showers", // En milímetros mm
-  Snowfall = "snowfall", // En milímetros cm
-  SnowDepth = "snow_depth", // En metros m
-  WeatherCode = "weather_code", // En código WMO
-  PressureMsl = "pressure_msl", // En hectopascales hPa
-  SurfacePressure = "surface_pressure", // En hectopascales hPa
-  CloudCover = "cloud_cover", // En porcentaje %
-  Visibility = "visibility", // En metros m
-  WindSpeed = "wind_speed_10m", // En kilometros por hora km/h
-  WindDirection = "wind_direction_10m", // En grados
-  WindGusts = "wind_gusts_10m", // En kilometros por hora km/h
-  UvIndex = "uv_index", // Índice UV
-  IsDay = "is_day", // Indica si es de día o de noche (1: día, 0: noche)
+  Temperature = "temperature_2m",
+  RelativeHumidity = "relative_humidity_2m",
+  DewPoint = "dew_point_2m",
+  ApparentTemperature = "apparent_temperature",
+  PrecipitationProbability = "precipitation_probability",
+  Precipitation = "precipitation",
+  Rain = "rain",
+  Showers = "showers",
+  Snowfall = "snowfall",
+  SnowDepth = "snow_depth",
+  WeatherCode = "weather_code",
+  PressureMsl = "pressure_msl",
+  SurfacePressure = "surface_pressure",
+  CloudCover = "cloud_cover",
+  Visibility = "visibility",
+  WindSpeed = "wind_speed_10m",
+  WindDirection = "wind_direction_10m",
+  WindGusts = "wind_gusts_10m",
+  UvIndex = "uv_index",
+  IsDay = "is_day",
 }
 
 // Parámetros meteorológicos disponibles en datos diarios
@@ -105,6 +130,7 @@ export type PrecipitationUnit = "mm" | "inch";
 export interface BaseFetchWeatherProps {
   latitude: number;
   longitude: number;
+  minutely_15?: Minutely15Params[];
   hourly?: HourlyParams[];
   daily?: DailyParams[];
   current?: CurrentParams[];
@@ -152,122 +178,148 @@ export interface TimeIntervalFetchWeatherProps extends BaseFetchWeatherProps {
 export type FetchWeatherProps =
   ForecastLengthFetchWeatherProps | TimeIntervalFetchWeatherProps;
 
-// Estructura global con datos meteorológicos organizados
-export interface StructureWeatherData {
+export type SeriesResolution = "minutely_15" | "hourly" | "daily";
+
+// Cada variable solicitada se expone como un arreglo alineado 1:1 con `time`.
+// Un hueco real de la API se conserva como `null`; nunca se rellena.
+export type SeriesValues<TValues> = Partial<{
+  [K in keyof TValues]: Array<number | null>;
+}>;
+
+export type SeriesUnits<TValues> = Partial<
+  Record<keyof TValues & string, string>
+>;
+
+export interface TimeSeries<TValues> {
+  resolution: SeriesResolution;
+  intervalSeconds?: number;
+  time: number[];
+  values: SeriesValues<TValues>;
+  units: SeriesUnits<TValues>;
+}
+
+export interface Minutely15Values {
+  temperature_2m: number;
+  relative_humidity_2m: number;
+  dew_point_2m: number;
+  apparent_temperature: number;
+  precipitation_probability: number;
+  precipitation: number;
+  rain: number;
+  showers: number;
+  snowfall: number;
+  snow_depth: number;
+  weather_code: number;
+  pressure_msl: number;
+  surface_pressure: number;
+  cloud_cover: number;
+  visibility: number;
+  wind_speed_10m: number;
+  wind_direction_10m: number;
+  wind_gusts_10m: number;
+  uv_index: number;
+  is_day: number;
+}
+
+export interface HourlyValues {
+  temperature_2m: number;
+  relative_humidity_2m: number;
+  dew_point_2m: number;
+  apparent_temperature: number;
+  precipitation_probability: number;
+  precipitation: number;
+  rain: number;
+  showers: number;
+  snowfall: number;
+  snow_depth: number;
+  weather_code: number;
+  pressure_msl: number;
+  surface_pressure: number;
+  cloud_cover: number;
+  visibility: number;
+  wind_speed_10m: number;
+  wind_direction_10m: number;
+  wind_gusts_10m: number;
+  uv_index: number;
+  is_day: number;
+}
+
+export interface DailyValues {
+  temperature_2m_max: number;
+  temperature_2m_min: number;
+  apparent_temperature_max: number;
+  apparent_temperature_min: number;
+  precipitation_sum: number;
+  rain_sum: number;
+  snowfall_sum: number;
+  precipitation_hours: number;
+  weather_code: number;
+  sunrise: number;
+  sunset: number;
+  daylight_duration: number;
+  sunshine_duration: number;
+  wind_speed_10m_max: number;
+  wind_gusts_10m_max: number;
+  wind_direction_10m_dominant: number;
+  shortwave_radiation_sum: number;
+  et0_fao_evapotranspiration: number;
+  uv_index_max: number;
+  uv_index_clear_sky_max: number;
+}
+
+// Bloque current plano: `time` es epoch en segundos y los valores no se fabrican.
+export interface CurrentWeather {
+  time: number;
+  intervalSeconds?: number;
+  weather_code?: number | null;
+  wind_speed_10m?: number | null;
+  wind_direction_10m?: number | null;
+  wind_gusts_10m?: number | null;
+  cloud_cover?: number | null;
+  temperature_2m?: number | null;
+  relative_humidity_2m?: number | null;
+  apparent_temperature?: number | null;
+  is_day?: number | null;
+  precipitation?: number | null;
+  rain?: number | null;
+  snowfall?: number | null;
+  showers?: number | null;
+  surface_pressure?: number | null;
+  pressure_msl?: number | null;
+}
+
+export type CurrentUnits = Partial<
+  Record<CurrentParams | "time" | "interval", string>
+>;
+
+export interface WeatherResponse {
   latitude: number;
   longitude: number;
   timezone: string;
-  utcOffsetSeconds?: number;
-  current?: CurrentWeatherData;
-  pastDay: DailyWeatherData[];
-  currentDay: DailyWeatherData;
-  forecast: DailyWeatherData[];
+  utcOffsetSeconds: number;
+  elevation?: number;
+  current?: CurrentWeather;
+  currentUnits?: CurrentUnits;
+  minutely15?: TimeSeries<Minutely15Values>;
+  hourly?: TimeSeries<HourlyValues>;
+  daily?: TimeSeries<DailyValues>;
 }
 
-// Notas: El tipo WeatherData (respuesta de la API) se ha movido a src/types/apiTypes.ts
-// para separar los DTOs de la API y los tipos de dominio.
+// Punto de una serie en un índice: conserva la alineación temporal.
+export type WeatherPointValues<TValues> = Partial<{
+  [K in keyof TValues]: TValues[K] | null;
+}>;
 
-// Tipos simplificados para valores meteorológicos
-export interface WeatherValue {
-  value: number;
-  unit: string;
+export interface WeatherPoint<TValues> {
+  time: number;
+  values: WeatherPointValues<TValues>;
 }
 
-export interface DateValue {
-  value: Date;
-  unit: string;
-}
-
-export interface TextValue {
-  value: string;
-  unit: string;
-}
-
-// Datos del viento simplificados
+// Datos de viento opcionales: nunca se emite `speed` si la API no lo aporta.
 export interface WindData {
-  speed: WeatherValue;
-  direction?: WeatherValue;
-}
-
-// Datos del índice UV simplificados
-export interface UVData {
-  value: number;
-  riskLevel: UvRiskLevels;
-  description: string;
-  unit: string;
-}
-
-// Representa la información meteorológica de un día específico
-export interface DailyWeatherData {
-  day?: DateValue;
-  hourly?: HourlyWeatherData[];
-  temperatureMax?: WeatherValue;
-  temperatureMin?: WeatherValue;
-  apparentTemperatureMax?: WeatherValue;
-  apparentTemperatureMin?: WeatherValue;
-  precipitationSum?: WeatherValue;
-  rainSum?: WeatherValue;
-  snowfallSum?: WeatherValue;
-  precipitationHours?: WeatherValue;
-  weatherCode?: WeatherValue;
-  weatherDescription?: TextValue;
-  sunrise?: DateValue;
-  sunset?: DateValue;
-  daylightDuration?: WeatherValue;
-  sunshineDuration?: WeatherValue;
-  windSpeed10mMax?: WeatherValue;
-  windGusts10mMax?: WeatherValue;
-  windDirection10mDominant?: WeatherValue;
-  shortwaveRadiationSum?: WeatherValue;
-  et0ReferenceEvapotranspiration?: WeatherValue;
-  uvIndexMax?: WeatherValue;
-  uvIndexClearSkyMax?: WeatherValue;
-}
-
-// Representa la información meteorológica por hora
-export interface HourlyWeatherData {
-  hour?: DateValue;
-  temperature?: WeatherValue;
-  relativeHumidity?: WeatherValue;
-  dewPoint?: WeatherValue;
-  apparentTemperature?: WeatherValue;
-  precipitationProbability?: WeatherValue;
-  precipitation?: WeatherValue;
-  rain?: WeatherValue;
-  showers?: WeatherValue;
-  snowfall?: WeatherValue;
-  snowDepth?: WeatherValue;
-  weatherCode?: WeatherValue;
-  weatherDescription?: TextValue;
-  pressureMsl?: WeatherValue;
-  surfacePressure?: WeatherValue;
-  cloudCover?: WeatherValue;
-  visibility?: WeatherValue;
-  wind?: WindData;
-  windGusts?: WeatherValue;
-  uv?: UVData;
-  isDay?: WeatherValue;
-}
-
-// Datos del bloque current simplificados
-export interface CurrentWeatherData {
-  time?: DateValue;
-  weatherCode?: WeatherValue;
-  weatherDescription?: TextValue;
-  windSpeed?: WeatherValue;
-  windDirection?: WeatherValue;
-  windGusts?: WeatherValue;
-  cloudCover?: WeatherValue;
-  temperature?: WeatherValue;
-  relativeHumidity?: WeatherValue;
-  apparentTemperature?: WeatherValue;
-  isDay?: WeatherValue;
-  precipitation?: WeatherValue;
-  rain?: WeatherValue;
-  snowfall?: WeatherValue;
-  showers?: WeatherValue;
-  surfacePressure?: WeatherValue;
-  pressureMsl?: WeatherValue;
+  speed?: number;
+  direction?: number;
+  gusts?: number;
 }
 
 // Niveles de riesgo del índice UV

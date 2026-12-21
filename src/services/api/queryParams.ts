@@ -1,10 +1,14 @@
 import { WEATHER_CONSTANTS } from "../../utils/constants";
 import {
   CellSelection,
+  CurrentParams,
+  DailyParams,
   ErrorType,
   FetchError,
   FetchWeatherProps,
+  HourlyParams,
   MessageType,
+  Minutely15Params,
   PrecipitationUnit,
   TemperatureUnit,
   WeatherQueryMode,
@@ -20,10 +24,25 @@ const TEMPERATURE_UNITS: readonly TemperatureUnit[] = ["celsius", "fahrenheit"];
 const WIND_SPEED_UNITS: readonly WindSpeedUnit[] = ["kmh", "ms", "mph", "kn"];
 const PRECIPITATION_UNITS: readonly PrecipitationUnit[] = ["mm", "inch"];
 
+const MINUTELY_15_PARAMS = Object.values(Minutely15Params);
+const HOURLY_PARAMS = Object.values(HourlyParams);
+const DAILY_PARAMS = Object.values(DailyParams);
+const CURRENT_PARAMS = Object.values(CurrentParams);
+
+const MIN_LATITUDE = -90;
+const MAX_LATITUDE = 90;
+const MIN_LONGITUDE = -180;
+const MAX_LONGITUDE = 180;
+
 const MIN_PAST_DAYS = 0;
 const MAX_PAST_DAYS = 92;
 const MIN_FORECAST_DAYS = 0;
 const MAX_FORECAST_DAYS = 16;
+
+const MAX_PAST_HOURS = MAX_PAST_DAYS * 24;
+const MAX_FORECAST_HOURS = MAX_FORECAST_DAYS * 24;
+const MAX_PAST_MINUTELY_15 = MAX_PAST_DAYS * 96;
+const MAX_FORECAST_MINUTELY_15 = MAX_FORECAST_DAYS * 96;
 
 function invalidParameters(info: string): FetchError {
   return {
@@ -91,8 +110,8 @@ function isValidIntegerInRange(
   );
 }
 
-function isValidPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0;
+function isValidFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 function isOneOf<T extends string>(
@@ -102,9 +121,75 @@ function isOneOf<T extends string>(
   return typeof value === "string" && allowed.includes(value as T);
 }
 
+function isValidEnumArray(
+  value: unknown,
+  allowed: readonly string[],
+): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === "string" && allowed.includes(item))
+  );
+}
+
+function isDateWithinRange(
+  dateTime: string,
+  startDate: string,
+  endDate: string,
+): boolean {
+  const date = dateTime.slice(0, 10);
+  return date >= startDate && date <= endDate;
+}
+
+function hasMinutely15Range(params: FetchWeatherProps): boolean {
+  if (params.mode === WeatherQueryMode.TimeInterval) {
+    return (
+      params.start_minutely_15 !== undefined ||
+      params.end_minutely_15 !== undefined
+    );
+  }
+
+  return (
+    params.past_minutely_15 !== undefined ||
+    params.forecast_minutely_15 !== undefined
+  );
+}
+
 export function validateFetchWeatherProps(
   params: FetchWeatherProps,
 ): FetchError | null {
+  if (typeof params !== "object" || params === null) {
+    return invalidParameters(
+      "Los parámetros de la consulta deben ser un objeto.",
+    );
+  }
+
+  if (
+    !isValidFiniteNumber(params.latitude) ||
+    params.latitude < MIN_LATITUDE ||
+    params.latitude > MAX_LATITUDE
+  ) {
+    return invalidParameters(
+      `latitude debe ser un número finito entre ${MIN_LATITUDE} y ${MAX_LATITUDE}.`,
+    );
+  }
+
+  if (
+    !isValidFiniteNumber(params.longitude) ||
+    params.longitude < MIN_LONGITUDE ||
+    params.longitude > MAX_LONGITUDE
+  ) {
+    return invalidParameters(
+      `longitude debe ser un número finito entre ${MIN_LONGITUDE} y ${MAX_LONGITUDE}.`,
+    );
+  }
+
+  if (
+    params.timezone !== undefined &&
+    (typeof params.timezone !== "string" || params.timezone.trim() === "")
+  ) {
+    return invalidParameters("timezone debe ser una cadena no vacía.");
+  }
+
   const mode = params.mode ?? WeatherQueryMode.ForecastLength;
 
   if (
@@ -154,7 +239,7 @@ export function validateFetchWeatherProps(
 
   if (
     params.elevation !== undefined &&
-    (typeof params.elevation !== "number" || !Number.isFinite(params.elevation))
+    !isValidFiniteNumber(params.elevation)
   ) {
     return invalidParameters("elevation debe ser un número finito.");
   }
@@ -169,6 +254,42 @@ export function validateFetchWeatherProps(
   ) {
     return invalidParameters(
       "models debe ser un arreglo no vacío de identificadores de modelo.",
+    );
+  }
+
+  if (
+    params.minutely_15 !== undefined &&
+    !isValidEnumArray(params.minutely_15, MINUTELY_15_PARAMS)
+  ) {
+    return invalidParameters(
+      `minutely_15 debe ser un arreglo de variables válidas: ${MINUTELY_15_PARAMS.join(", ")}.`,
+    );
+  }
+
+  if (
+    params.hourly !== undefined &&
+    !isValidEnumArray(params.hourly, HOURLY_PARAMS)
+  ) {
+    return invalidParameters(
+      `hourly debe ser un arreglo de variables válidas: ${HOURLY_PARAMS.join(", ")}.`,
+    );
+  }
+
+  if (
+    params.daily !== undefined &&
+    !isValidEnumArray(params.daily, DAILY_PARAMS)
+  ) {
+    return invalidParameters(
+      `daily debe ser un arreglo de variables válidas: ${DAILY_PARAMS.join(", ")}.`,
+    );
+  }
+
+  if (
+    params.current !== undefined &&
+    !isValidEnumArray(params.current, CURRENT_PARAMS)
+  ) {
+    return invalidParameters(
+      `current debe ser un arreglo de variables válidas: ${CURRENT_PARAMS.join(", ")}.`,
     );
   }
 
@@ -224,6 +345,50 @@ export function validateFetchWeatherProps(
 
     if (
       params.start_hour !== undefined &&
+      !isDateWithinRange(params.start_hour, params.start_date, params.end_date)
+    ) {
+      return invalidParameters(
+        "start_hour debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.end_hour !== undefined &&
+      !isDateWithinRange(params.end_hour, params.start_date, params.end_date)
+    ) {
+      return invalidParameters(
+        "end_hour debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.start_minutely_15 !== undefined &&
+      !isDateWithinRange(
+        params.start_minutely_15,
+        params.start_date,
+        params.end_date,
+      )
+    ) {
+      return invalidParameters(
+        "start_minutely_15 debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.end_minutely_15 !== undefined &&
+      !isDateWithinRange(
+        params.end_minutely_15,
+        params.start_date,
+        params.end_date,
+      )
+    ) {
+      return invalidParameters(
+        "end_minutely_15 debe estar dentro del rango start_date/end_date.",
+      );
+    }
+
+    if (
+      params.start_hour !== undefined &&
       params.end_hour !== undefined &&
       params.start_hour > params.end_hour
     ) {
@@ -237,6 +402,12 @@ export function validateFetchWeatherProps(
     ) {
       return invalidParameters(
         "start_minutely_15 no puede ser posterior a end_minutely_15.",
+      );
+    }
+
+    if (hasMinutely15Range(params) && !params.minutely_15?.length) {
+      return invalidParameters(
+        "minutely_15 es obligatorio cuando se especifican rangos minutely_15.",
       );
     }
 
@@ -261,16 +432,35 @@ export function validateFetchWeatherProps(
   }
 
   const positiveIntegerParams = [
-    ["past_hours", params.past_hours],
-    ["forecast_hours", params.forecast_hours],
-    ["past_minutely_15", params.past_minutely_15],
-    ["forecast_minutely_15", params.forecast_minutely_15],
+    ["past_hours", params.past_hours, MAX_PAST_HOURS],
+    ["forecast_hours", params.forecast_hours, MAX_FORECAST_HOURS],
   ] as const;
 
-  for (const [name, value] of positiveIntegerParams) {
-    if (value !== undefined && !isValidPositiveInteger(value)) {
-      return invalidParameters(`${name} debe ser un entero mayor que 0.`);
+  for (const [name, value, max] of positiveIntegerParams) {
+    if (value !== undefined && !isValidIntegerInRange(value, 1, max)) {
+      return invalidParameters(`${name} debe ser un entero entre 1 y ${max}.`);
     }
+  }
+
+  const nonNegativeIntegerParams = [
+    ["past_minutely_15", params.past_minutely_15, MAX_PAST_MINUTELY_15],
+    [
+      "forecast_minutely_15",
+      params.forecast_minutely_15,
+      MAX_FORECAST_MINUTELY_15,
+    ],
+  ] as const;
+
+  for (const [name, value, max] of nonNegativeIntegerParams) {
+    if (value !== undefined && !isValidIntegerInRange(value, 0, max)) {
+      return invalidParameters(`${name} debe ser un entero entre 0 y ${max}.`);
+    }
+  }
+
+  if (hasMinutely15Range(params) && !params.minutely_15?.length) {
+    return invalidParameters(
+      "minutely_15 es obligatorio cuando se especifican rangos minutely_15.",
+    );
   }
 
   return null;
@@ -282,9 +472,10 @@ export function buildQueryParams(
   const {
     latitude,
     longitude,
+    minutely_15,
     hourly = WEATHER_CONSTANTS.DEFAULT_HOURLY_PARAMS,
     daily = WEATHER_CONSTANTS.DEFAULT_DAILY_PARAMS,
-    current = WEATHER_CONSTANTS.DEFAULT_CURRENT_PARAMS,
+    current,
     timezone = WEATHER_CONSTANTS.DEFAULT_TIMEZONE,
     models,
     cell_selection,
@@ -298,14 +489,21 @@ export function buildQueryParams(
   const query: Record<string, string> = {
     latitude: latitude.toString(),
     longitude: longitude.toString(),
-    hourly: hourly.join(","),
-    daily: daily.join(","),
     timezone,
     timeformat: "unixtime",
   };
 
+  if (hourly.length) {
+    query.hourly = hourly.join(",");
+  }
+  if (daily.length) {
+    query.daily = daily.join(",");
+  }
   if (current?.length) {
     query.current = current.join(",");
+  }
+  if (minutely_15?.length) {
+    query.minutely_15 = minutely_15.join(",");
   }
 
   if (mode === WeatherQueryMode.TimeInterval) {

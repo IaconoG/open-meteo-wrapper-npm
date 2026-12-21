@@ -74,14 +74,16 @@ npm run format:check
 npm pack --dry-run
 ```
 
-Review the file list and confirm it only includes what `files` in `package.json` allows:
+Treat `files` in `package.json` as the source of truth. The current list is:
 
 - `dist/` (ESM, CJS, and type declarations)
+- `docs/`
 - `package.json`
 - `LICENSE`
 - `README.md`
+- `CHANGELOG.md`
 
-Reject the dry-run if source code, tests, `docs/`, or other unpublished artifacts appear. If a new artifact must be published, add it to `files` first.
+Reject the dry-run if source code, tests, or artifacts not listed in `files` appear. If a new artifact must be published, add it to `files` first and reflect it in `CHANGELOG.md`.
 
 ### 7. Commit, tag, and publish (only with confirmation)
 
@@ -116,6 +118,6 @@ Reject the dry-run if source code, tests, `docs/`, or other unpublished artifact
 - [ ] `package.json` and `package-lock.json` share the same version.
 - [ ] `CHANGELOG.md` updated with date and correct sections.
 - [ ] `npm run lint`, `npm test`, `npm run build`, `npm run format:check` green.
-- [ ] `npm pack --dry-run` shows only `dist`, `package.json`, `LICENSE`, `README.md`.
+- [ ] `npm pack --dry-run` shows only the paths allowed by `files` (`dist`, `docs`, `package.json`, `LICENSE`, `README.md`, `CHANGELOG.md`).
 - [ ] Commit and tag `vX.Y.Z` created only with confirmation.
 - [ ] Push and `npm publish` executed only with explicit user confirmation.

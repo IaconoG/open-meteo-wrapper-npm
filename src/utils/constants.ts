@@ -1,5 +1,4 @@
 import {
-  CurrentParams,
   DailyParams,
   HourlyParams,
   WeatherDescriptions,
@@ -17,7 +16,7 @@ export const BASE_URL = "https://api.open-meteo.com/v1/forecast";
  */
 export const WEATHER_CONSTANTS = {
   /** Zona horaria por defecto para las consultas */
-  DEFAULT_TIMEZONE: "America/Sao_Paulo",
+  DEFAULT_TIMEZONE: "auto",
   /** Parámetros meteorológicos por hora solicitados por defecto */
   DEFAULT_HOURLY_PARAMS: [
     HourlyParams.Temperature,
@@ -29,14 +28,6 @@ export const WEATHER_CONSTANTS = {
     DailyParams.TemperatureMax,
     DailyParams.TemperatureMin,
   ] as DailyParams[],
-
-  /** Parámetros meteorológicos current solicitados por defecto */
-  DEFAULT_CURRENT_PARAMS: [
-    CurrentParams.WeatherCode,
-    CurrentParams.Temperature,
-    CurrentParams.RelativeHumidity,
-    CurrentParams.ApparentTemperature,
-  ] as CurrentParams[],
 
   /** Número de días pasados a incluir por defecto */
   DEFAULT_PAST_DAYS: 0,
@@ -121,62 +112,4 @@ export const WMO_WEATHER_CODES: Record<number, WeatherDescriptions> = {
   96: WeatherDescriptions.thunderstorm_hail,
   97: WeatherDescriptions.thunderstorm_heavy,
   99: WeatherDescriptions.thunderstorm_heavy_hail,
-} as const;
-
-/**
- * Mapeo de parámetros meteorológicos a sus unidades correspondientes.
- */
-export const UNITS = {
-  // Tiempo
-  time: "iso8601",
-  hour: "iso8601",
-
-  // Temperatura
-  temperature_2m: "ºC",
-  temperature_2m_max: "ºC",
-  temperature_2m_min: "ºC",
-  apparent_temperature_max: "ºC",
-  apparent_temperature_min: "ºC",
-  dew_point_2m: "ºC",
-  apparent_temperature: "ºC",
-
-  // Humedad y precipitación
-  relative_humidity_2m: "%",
-  precipitation_probability: "%",
-  precipitation: "mm",
-  rain: "mm",
-  snowfall: "cm",
-  snow_depth: "m",
-  precipitation_sum: "mm",
-  rain_sum: "mm",
-  snowfall_sum: "cm",
-  precipitation_hours: "h",
-
-  // Presión y viento
-  pressure_msl: "hPa",
-  wind_speed_10m: "km/h",
-  wind_direction_10m: "°",
-  wind_gusts_10m: "km/h",
-  wind_speed_10m_max: "km/h",
-  wind_gusts_10m_max: "km/h",
-  wind_direction_10m_dominant: "°",
-  surface_pressure: "hPa",
-
-  // Cielo y visibilidad
-  cloud_cover: "%",
-  visibility: "km",
-  weather_code: "wmo code",
-  showers: "mm",
-
-  // Sol y UV
-  sunrise: "iso8601",
-  sunset: "iso8601",
-  daylight_duration: "h",
-  sunshine_duration: "h",
-  shortwave_radiation_sum: "MJ/m²",
-  et0_fao_evapotranspiration: "mm",
-  uv_index_max: "index",
-  uv_index_clear_sky_max: "index",
-  uv_index: "index",
-  is_day: "flag",
 } as const;

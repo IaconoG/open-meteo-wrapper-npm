@@ -1,17 +1,8 @@
 import { setWeatherFetcher, useWeatherStore } from "../store/useWeatherStore";
 import { fetchWeather } from "../services/weatherService";
-import { StructureWeatherData } from "../types/weatherTypes";
+import { buildWeatherResponse } from "../__tests-utils__/weatherResponseBuilder";
 
-const baseData: StructureWeatherData = {
-  latitude: -34.6,
-  longitude: -58.4,
-  timezone: "America/Argentina/Buenos_Aires",
-  utcOffsetSeconds: -10800,
-  currentDay: {},
-  pastDay: [],
-  forecast: [],
-};
-
+const baseData = buildWeatherResponse();
 const fetchParams = { latitude: -34.6, longitude: -58.4 };
 
 describe("useWeatherStore - auto refresh", () => {
@@ -60,11 +51,10 @@ describe("useWeatherStore - auto refresh", () => {
 
   it("no dispara el refresco antes de la medianoche", async () => {
     jest.setSystemTime(new Date("2026-12-18T12:00:00.000Z"));
-    const utcData: StructureWeatherData = {
-      ...baseData,
+    const utcData = buildWeatherResponse({
       timezone: "UTC",
       utcOffsetSeconds: 0,
-    };
+    });
     const fetcher = jest.fn().mockResolvedValue(utcData);
     setWeatherFetcher(fetcher);
 
@@ -155,6 +145,35 @@ describe("useWeatherStore - auto refresh", () => {
       autoRefresh: false,
     });
     useWeatherStore.getState().scheduleAutoRefresh();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it("no reprograma si autoRefresh se desactiva durante el fetch programado", async () => {
+    jest.setSystemTime(new Date("2026-12-18T02:59:00.000Z"));
+    let resolveFetch!: (value: typeof baseData) => void;
+    const fetcher = jest.fn(
+      () =>
+        new Promise<typeof baseData>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    setWeatherFetcher(fetcher);
+
+    useWeatherStore.setState({
+      data: baseData,
+      fetchParams,
+      autoRefresh: true,
+      lastFetchTime: Date.now(),
+    });
+
+    useWeatherStore.getState().scheduleAutoRefresh();
+    await jest.advanceTimersByTimeAsync(60 * 1000);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    useWeatherStore.getState().setAutoRefresh(false);
+    resolveFetch(baseData);
+    await jest.advanceTimersByTimeAsync(0);
+
     expect(jest.getTimerCount()).toBe(0);
   });
 

@@ -1,5 +1,242 @@
 # Guía de Actualización
 
+## v1.2.1 → v2.0.0
+
+### ¿Qué cambió?
+
+v2.0.0 es una versión **breaking** que normaliza el contrato de respuesta y elimina las capas de conveniencia de v1. El código que lee los datos de `fetchWeather`, `useWeather` o `useWeatherStore` debe actualizarse.
+
+- **`WeatherResponse` reemplaza a `StructureWeatherData`.** `fetchWeather` devuelve `WeatherResponse | FetchError`. Los bloques `minutely15`, `hourly` y `daily` son `TimeSeries<TValues>` con `resolution`, `intervalSeconds` (cuando aplica), `time`, `values` y `units`.
+- **Timestamps en epoch seconds.** `time` es un `number` (segundos desde epoch) en lugar de `Date`. `utcOffsetSeconds` es el offset fijo de la zona horaria resuelto al momento del request; los cambios de horario de verano dentro del rango no se aplican al agrupamiento por día local.
+- **`null` y variables ausentes.** Un hueco real de la API se conserva como `null` alineado 1:1 con `time`; una variable no solicitada no aparece en `values` ni en `units`. Desaparecen los contenedores `WeatherValue`, `DateValue` y `TextValue`.
+- **Unidades crudas.** Se eliminan `UNITS` y las conversiones de unidades. Cada serie expone las unidades crudas de Open-Meteo en `units` y el bloque actual en `currentUnits`. Por ejemplo, `visibility` queda en metros y `daylight_duration` en segundos.
+- **`current` solo se incluye si se solicita.** No hay parámetros current por defecto. Los valores faltantes son `null` y el bloque tiene una forma plana (`temperature_2m`, `weather_code`, etc.).
+- **`minutely_15`.** Nueva serie opcional `minutely15` con `Minutely15Params`. No se solicita por defecto y no tiene variables por defecto. Los rangos `past_minutely_15`/`forecast_minutely_15` y `start_minutely_15`/`end_minutely_15` se cuentan en pasos de 15 minutos y requieren al menos una variable.
+- **Sin `pastDay`, `currentDay` ni `forecast`.** Usa los selectores puros exportados: `selectDayView`, `selectCurrent`, `selectPast` y `selectFuture` (más los helpers de bajo nivel documentados en la [referencia de selectores](./api-reference/selectors.md)).
+- **`useWeather`.** Expone `current` (el bloque `current` de `WeatherResponse`), mantiene `currentHour` pero ahora es un `WeatherPoint<HourlyValues>`, y deja de exponer `currentDay`, `pastDays` y `forecast`. Usa selectores atómicos del store.
+- **Store v3.** El store persiste con versión `3` **solo** `autoRefresh`. Los datos, parámetros y timestamps guardados por versiones anteriores se descartan al migrar; después de actualizar hay que volver a llamar a `fetchWeather` para tener datos.
+- **Validación más estricta.** Antes de llamar a la API se validan rangos (`past_days` 0-92, `forecast_days` 0-16, `past_hours` 1-2208, `forecast_hours` 1-384, `past_minutely_15` 0-8832, `forecast_minutely_15` 0-1536), fechas y horas (incluyendo que `start_hour`/`end_hour` y `start_minutely_15`/`end_minutely_15` caigan dentro de `start_date`/`end_date`), `models`, `elevation`, unidades, `cell_selection`, variables permitidas y que los rangos `minutely_15` incluyan variables. Un parámetro inválido devuelve `FetchError` con `status: 400`, `type: "warning"` y `errorType: "api_error"` sin hacer la petición HTTP.
+- **Guardas de concurrencia y caché.** El store usa un `requestId` creciente: si una respuesta o un error de una solicitud anterior llega después de una más reciente, se descarta. Una consulta resuelta por caché invalida solicitudes en vuelo y deja `loading` en `false`. `fetchParams` y `lastFetchTime` solo se actualizan tras una respuesta exitosa; un `FetchError` conserva los datos anteriores.
+- **`isFetchError`.** Guard exportado para discriminar `WeatherResponse` de `FetchError` sin lanzar excepciones. `"error" in result` sigue funcionando.
+- **`timezone` por defecto `"auto"`.** Antes era `"America/Sao_Paulo"`. Si dependías de ese valor, pásalo explícitamente.
+
+### Tabla antes/después
+
+| Aspecto                       | v1.2.1                                                             | v2.0.0                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Retorno de `fetchWeather`     | `StructureWeatherData \| FetchError`                               | `WeatherResponse \| FetchError`                                                              |
+| Bloques de datos              | `current?`, `pastDay`, `currentDay`, `forecast`                    | `current?`, `minutely15?`, `hourly?`, `daily?` (`TimeSeries`)                                |
+| Acceso a un valor             | `currentDay.temperatureMax.value`                                  | `daily.values.temperature_2m_max[0]`                                                         |
+| Unidades                      | `currentDay.temperatureMax.unit` / `UNITS`                         | `daily.units.temperature_2m_max` / `currentUnits.temperature_2m`                             |
+| Tiempo                        | `Date` (`DateValue`)                                               | epoch seconds (`number`) + `utcOffsetSeconds`                                                |
+| Huecos y variables no pedidas | objetos anidados                                                   | `null` alineado 1:1; variable ausente no aparece                                             |
+| Bloque `current`              | `CurrentWeatherData` anidado; se pedía por defecto                 | `CurrentWeather` plano; solo si se solicita                                                  |
+| `minutely_15`                 | no existía                                                         | `minutely15?: TimeSeries<Minutely15Values>`; opt-in                                          |
+| Vistas por día/período        | `pastDay`, `currentDay`, `forecast`                                | `selectPast`, `selectDayView`, `selectCurrent`, `selectFuture`                               |
+| `useWeather`                  | `currentDay`, `pastDays`, `forecast`, `currentHour` anidado        | `current`, `currentHour: WeatherPoint<HourlyValues>`; sin `currentDay`/`pastDays`/`forecast` |
+| Persistencia del store        | sin versión; `data`, `fetchParams`, `lastFetchTime`, `autoRefresh` | versión `3`; solo `autoRefresh`                                                              |
+| `timezone` por defecto        | `"America/Sao_Paulo"`                                              | `"auto"`                                                                                     |
+| Validación                    | rangos y parámetros básicos                                        | rangos, fechas, horas, `models`, `elevation`, unidades, `cell_selection` y variables         |
+| Concurrencia                  | la última respuesta podía pisar el estado                          | `requestId` descarta respuestas y errores obsoletos                                          |
+| Discriminar error             | `"error" in result`                                                | `isFetchError(result)` o `"error" in result`                                                 |
+| Unidades                      | `UNITS` y conversiones silenciosas                                 | unidades crudas de Open-Meteo, sin conversiones                                              |
+
+### Ejemplos de migración
+
+#### 1. Bloque `current`
+
+Antes:
+
+```typescript
+const result = await fetchWeather({
+  latitude: -34.6,
+  longitude: -58.4,
+  current: [CurrentParams.Temperature],
+});
+
+if ("error" in result) {
+  throw new Error(result.error);
+}
+
+console.log(
+  result.current?.temperature?.value,
+  result.current?.temperature?.unit,
+);
+```
+
+Después:
+
+```typescript
+import {
+  fetchWeather,
+  isFetchError,
+  CurrentParams,
+} from "@i-giann/open-meteo-wrapper";
+
+const result = await fetchWeather({
+  latitude: -34.6,
+  longitude: -58.4,
+  current: [CurrentParams.Temperature],
+});
+
+if (isFetchError(result)) {
+  throw new Error(result.error);
+}
+
+console.log(
+  result.current?.temperature_2m,
+  result.currentUnits?.temperature_2m,
+);
+```
+
+Si antes confiabas en los parámetros `current` por defecto (`weather_code`, `temperature_2m`, `relative_humidity_2m`, `apparent_temperature`), ahora debes pasarlos explícitamente:
+
+```typescript
+const result = await fetchWeather({
+  latitude: -34.6,
+  longitude: -58.4,
+  current: [
+    CurrentParams.WeatherCode,
+    CurrentParams.Temperature,
+    CurrentParams.RelativeHumidity,
+    CurrentParams.ApparentTemperature,
+  ],
+});
+```
+
+#### 2. Series, días y selectores
+
+Antes:
+
+```typescript
+const { currentDay, forecast } = useWeather();
+
+const max = currentDay?.temperatureMax?.value ?? null;
+const firstHourTemp = forecast?.[0]?.hourly?.[0]?.temperature?.value ?? null;
+```
+
+Después:
+
+```typescript
+import {
+  selectDayView,
+  selectFuture,
+  useWeather,
+} from "@i-giann/open-meteo-wrapper";
+
+const { data } = useWeather();
+
+const today = data?.daily
+  ? selectDayView(data.daily, "2025-01-01", data.utcOffsetSeconds)
+  : null;
+const max = today?.values.temperature_2m_max?.[0] ?? null;
+
+const future = data?.hourly
+  ? selectFuture(data.hourly, Date.now(), data.utcOffsetSeconds)
+  : null;
+const firstHourTemp = future?.values.temperature_2m?.[0] ?? null;
+```
+
+Para el día local actual de una serie también puedes usar `selectCurrent(data)` o `getCurrentSeriesPoint(serie, nowMs, offsetSeconds)`.
+
+#### 3. Unidades y timestamps
+
+Antes:
+
+```typescript
+const unit = currentDay.temperatureMax?.unit;
+const day = currentDay.day?.value; // Date
+```
+
+Después:
+
+```typescript
+const unit = data?.daily?.units.temperature_2m_max;
+const dayEpochSeconds = data?.daily?.time[0]; // number (epoch seconds)
+```
+
+`utcOffsetSeconds` es el offset fijo del request. Si necesitas una fecha local con horario de verano, convierte el epoch con `data.timezone` en tu aplicación.
+
+#### 4. `current` y `currentHour` en `useWeather`
+
+Antes:
+
+```typescript
+const { currentHour } = useWeather();
+const temperature = currentHour?.temperature?.value;
+```
+
+Después:
+
+```typescript
+const { current, currentHour } = useWeather();
+const currentTemperature = current?.temperature_2m ?? null; // number | null
+const hourTemperature = currentHour?.values.temperature_2m ?? null;
+```
+
+#### 5. Persistencia del store
+
+No requiere cambios de código, pero después de actualizar el almacenamiento local anterior se migra a la versión `3` descartando `data`, `fetchParams` y `lastFetchTime`. El primer render no tiene datos: vuelve a llamar a `fetchWeather` (o deja que tu efecto inicial lo haga) para refetchear. Solo `autoRefresh` se conserva.
+
+#### 6. `timezone` por defecto
+
+Antes:
+
+```typescript
+await fetchWeather({ latitude: -23.55, longitude: -46.63 });
+// timezone implícito: "America/Sao_Paulo"
+```
+
+Después:
+
+```typescript
+// El valor por defecto ahora es "auto" (según las coordenadas).
+await fetchWeather({ latitude: -23.55, longitude: -46.63 });
+
+// Si necesitas el comportamiento anterior, indícalo:
+await fetchWeather({
+  latitude: -23.55,
+  longitude: -46.63,
+  timezone: "America/Sao_Paulo",
+});
+```
+
+#### 7. `minutely_15`
+
+Antes no existía. Ahora es opt-in y los rangos se cuentan en pasos de 15 minutos (96 = 1 día):
+
+```typescript
+import {
+  fetchWeather,
+  Minutely15Params,
+  WeatherQueryMode,
+} from "@i-giann/open-meteo-wrapper";
+
+const result = await fetchWeather({
+  latitude: -34.6,
+  longitude: -58.4,
+  minutely_15: [Minutely15Params.Precipitation, Minutely15Params.Temperature],
+  mode: WeatherQueryMode.ForecastLength,
+  past_minutely_15: 96,
+  forecast_minutely_15: 96,
+});
+```
+
+La disponibilidad de datos nativos de 15 minutos depende de la ubicación y de los `models` solicitados; donde solo hay datos horarios, Open-Meteo interpola a 15 minutos.
+
+### Compatibilidad
+
+| Aspecto                        | v1.2.1                               | v2.0.0                                           |
+| ------------------------------ | ------------------------------------ | ------------------------------------------------ |
+| **Contrato de respuesta**      | `StructureWeatherData`               | `WeatherResponse` (breaking)                     |
+| **`useWeather`**               | `currentDay`, `pastDays`, `forecast` | `current`, `currentHour` y selectores (breaking) |
+| **Persistencia del store**     | datos y parámetros guardados         | versión `3`, solo `autoRefresh` (breaking)       |
+| **Default de `timezone`**      | `"America/Sao_Paulo"`                | `"auto"` (breaking si dependías del anterior)    |
+| **`minutely_15`**              | ❌                                   | ✅                                               |
+| **Selectores puros**           | ❌                                   | ✅                                               |
+| **`isFetchError`**             | ❌                                   | ✅                                               |
+| **Validación previa estricta** | parcial                              | ✅ completa                                      |
+
 ## v1.1.1 → v1.2.0
 
 ### ¿Qué cambió?

@@ -8,10 +8,10 @@ import { isFetchError } from "../utils/guards";
 import {
   ErrorType,
   FetchWeatherProps,
-  StructureWeatherData,
   FetchError,
   MessageType,
   WeatherQueryMode,
+  WeatherResponse,
 } from "../types/weatherTypes";
 import { WeatherData } from "../types/apiTypes";
 import { OpenMeteoClient, IWeatherApiClient } from "./api/OpenMeteoClient";
@@ -22,25 +22,25 @@ import { OpenMeteoAdapter, IWeatherAdapter } from "./adapters/OpenMeteoAdapter";
  * Realiza una solicitud a la API de Open-Meteo para obtener datos meteorológicos.
  * Devuelve los datos organizados mediante OpenMeteoAdapter o un error estructurado.
  *
- * Flujo principal:
- * 1. Construye la URL y realiza la solicitud a la API.
- * 2. Si la respuesta es exitosa, transforma los datos crudos con OpenMeteoAdapter.
- * 3. Si hay error, retorna un objeto FetchError estandarizado.
- * 4. Maneja timeout y errores inesperados.
- *
  * @param {FetchWeatherProps} params Parámetros de la consulta meteorológica
- * @returns {Promise<StructureWeatherData | FetchError>} Datos meteorológicos organizados o error
+ * @returns {Promise<WeatherResponse | FetchError>} Datos meteorológicos organizados o error
  */
 export const fetchWeather = async (
   params: FetchWeatherProps,
   options?: { client?: IWeatherApiClient; adapter?: IWeatherAdapter },
-): Promise<StructureWeatherData | FetchError> => {
+): Promise<WeatherResponse | FetchError> => {
+  const validationError = validateFetchWeatherProps(params);
+  if (validationError) {
+    return validationError;
+  }
+
   const {
     latitude,
     longitude,
     hourly = WEATHER_CONSTANTS.DEFAULT_HOURLY_PARAMS,
     daily = WEATHER_CONSTANTS.DEFAULT_DAILY_PARAMS,
-    current = WEATHER_CONSTANTS.DEFAULT_CURRENT_PARAMS,
+    minutely_15,
+    current,
     timezone = WEATHER_CONSTANTS.DEFAULT_TIMEZONE,
     past_days = WEATHER_CONSTANTS.DEFAULT_PAST_DAYS,
     forecast_days = WEATHER_CONSTANTS.DEFAULT_FORECAST_DAYS,
@@ -56,17 +56,13 @@ export const fetchWeather = async (
     precipitation_unit,
   } = params;
 
-  const validationError = validateFetchWeatherProps(params);
-  if (validationError) {
-    return validationError;
-  }
-
   const clientToUse = options?.client || new OpenMeteoClient();
   const adapterToUse = options?.adapter || new OpenMeteoAdapter();
 
-  const commonParams = {
+  const commonRequest = {
     latitude,
     longitude,
+    minutely_15,
     hourly,
     daily,
     current,
@@ -79,38 +75,37 @@ export const fetchWeather = async (
     precipitation_unit,
   };
 
-  let raw: WeatherData | FetchError;
+  const request: FetchWeatherProps =
+    params.mode === WeatherQueryMode.TimeInterval
+      ? {
+          ...commonRequest,
+          mode: WeatherQueryMode.TimeInterval,
+          start_date: params.start_date,
+          end_date: params.end_date,
+          start_hour: params.start_hour,
+          end_hour: params.end_hour,
+          start_minutely_15: params.start_minutely_15,
+          end_minutely_15: params.end_minutely_15,
+        }
+      : {
+          ...commonRequest,
+          mode: WeatherQueryMode.ForecastLength,
+          past_days,
+          forecast_days,
+          past_hours,
+          forecast_hours,
+          past_minutely_15,
+          forecast_minutely_15,
+        };
 
-  if (params.mode === WeatherQueryMode.TimeInterval) {
-    raw = await clientToUse.fetchRaw({
-      ...commonParams,
-      mode: WeatherQueryMode.TimeInterval,
-      start_date: params.start_date,
-      end_date: params.end_date,
-      start_hour: params.start_hour,
-      end_hour: params.end_hour,
-      start_minutely_15: params.start_minutely_15,
-      end_minutely_15: params.end_minutely_15,
-    });
-  } else {
-    raw = await clientToUse.fetchRaw({
-      ...commonParams,
-      mode: WeatherQueryMode.ForecastLength,
-      past_days,
-      forecast_days,
-      past_hours,
-      forecast_hours,
-      past_minutely_15,
-      forecast_minutely_15,
-    });
-  }
+  const raw: WeatherData | FetchError = await clientToUse.fetchRaw(request);
 
   if (isFetchError(raw)) {
     return raw;
   }
 
   try {
-    return adapterToUse.adapt(raw, params);
+    return adapterToUse.adapt(raw, request);
   } catch (error) {
     return {
       error: "No pudimos procesar los datos meteorológicos recibidos.",

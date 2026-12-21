@@ -13,13 +13,12 @@
 
 ## Architecture (source of truth)
 
-- `src/services/` — capa de datos: client (`OpenMeteoClient`), adapters (normalización de respuestas de Open-Meteo) y api (endpoints).
+- `src/services/` — capa de datos: client (`OpenMeteoClient`), adapters (normalización de respuestas a series) y api (query params y validación).
 - `src/services/weatherService.ts` — servicio de alto nivel que orquesta client + adapter.
 - `src/hooks/useWeather.ts` — hook React de consumo de clima.
 - `src/store/useWeatherStore.ts` — store Zustand (fuente de estado compartido).
-- `src/types/` — tipos de la API de Open-Meteo.
-- `src/models/` — modelos de dominio normalizados.
-- `src/utils/` — helpers puros.
+- `src/types/` — contrato v2 (`WeatherResponse`, `TimeSeries`, etc.), enums y DTOs de la API de Open-Meteo.
+- `src/utils/` — helpers puros, selectores (`selectors.ts`) y guard `isFetchError`.
 - `src/__tests__/` — tests (Jest + Testing Library + msw).
 - `src/__tests-utils__/` — fixtures y utilidades compartidas por los tests.
 
@@ -33,9 +32,9 @@
 
 ### Publicación
 
-- `files` en `package.json` limita el paquete publicado a: `dist`, `package.json`, `LICENSE`, `README.md`. Cualquier artefacto nuevo que deba publicarse tiene que agregarse ahí.
+- `files` en `package.json` limita el paquete publicado a: `dist`, `docs`, `package.json`, `LICENSE`, `README.md`, `CHANGELOG.md`. Cualquier artefacto nuevo que deba publicarse tiene que agregarse ahí.
 - `react` y `zustand` son `peerDependencies`: no moverlos a `dependencies`.
-- Documentación: `README.md`, `docs/usage.md`, `docs/api-reference/` y `CHANGELOG.md`. Todo cambio de API pública requiere actualizar docs y CHANGELOG.
+- Documentación: `README.md`, `docs/usage.md`, `docs/types.md`, `docs/constants.md`, `docs/UPGRADE_GUIDE.md`, `docs/api-reference/` y `CHANGELOG.md`. Todo cambio de API pública requiere actualizar docs y CHANGELOG.
 
 ### Verificación obligatoria antes de cerrar cambios
 

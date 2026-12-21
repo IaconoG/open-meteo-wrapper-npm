@@ -1,29 +1,24 @@
 import { act, renderHook } from "@testing-library/react";
 import { useWeather } from "../hooks/useWeather";
 import { useWeatherStore } from "../store/useWeatherStore";
-import { HourlyWeatherData, StructureWeatherData } from "../types/weatherTypes";
+import { WeatherResponse } from "../types/weatherTypes";
+import {
+  buildHourlySeries,
+  buildWeatherPoint,
+  buildWeatherResponse,
+  HourlyPointInput,
+} from "../__tests-utils__/weatherResponseBuilder";
 
-function hourlyAt(iso: string, temperature: number): HourlyWeatherData {
-  return {
-    hour: { value: new Date(iso), unit: "iso8601" },
-    temperature: { value: temperature, unit: "ºC" },
-  };
-}
+const epochSeconds = (iso: string): number => Date.parse(iso) / 1000;
 
 function weatherAt(
-  hourly: HourlyWeatherData[],
-  overrides: Partial<StructureWeatherData> = {},
-): StructureWeatherData {
-  return {
-    latitude: -34.6,
-    longitude: -58.4,
-    timezone: "America/Argentina/Buenos_Aires",
-    utcOffsetSeconds: -10800,
-    currentDay: { hourly },
-    pastDay: [],
-    forecast: [],
+  hourlyEntries: HourlyPointInput[],
+  overrides: Partial<WeatherResponse> = {},
+): WeatherResponse {
+  return buildWeatherResponse({
+    hourly: buildHourlySeries(hourlyEntries),
     ...overrides,
-  };
+  });
 }
 
 describe("useWeather - hora actual y selectores", () => {
@@ -46,9 +41,26 @@ describe("useWeather - hora actual y selectores", () => {
 
   it("recalcula currentHour al cambiar de hora local", () => {
     jest.setSystemTime(new Date("2026-12-18T04:30:00.000Z"));
-    const first = hourlyAt("2026-12-18T04:00:00.000Z", 20);
-    const second = hourlyAt("2026-12-18T05:00:00.000Z", 21);
-    useWeatherStore.setState({ data: weatherAt([first, second]) });
+    const first = buildWeatherPoint(
+      epochSeconds("2026-12-18T04:00:00.000Z"),
+      20,
+    );
+    const second = buildWeatherPoint(
+      epochSeconds("2026-12-18T05:00:00.000Z"),
+      21,
+    );
+    useWeatherStore.setState({
+      data: weatherAt([
+        {
+          epochSeconds: epochSeconds("2026-12-18T04:00:00.000Z"),
+          temperature: 20,
+        },
+        {
+          epochSeconds: epochSeconds("2026-12-18T05:00:00.000Z"),
+          temperature: 21,
+        },
+      ]),
+    });
 
     const { result } = renderHook(() => useWeather());
     expect(result.current.currentHour).toEqual(first);
@@ -62,10 +74,25 @@ describe("useWeather - hora actual y selectores", () => {
 
   it("actualiza currentHour al cruzar la medianoche local", () => {
     jest.setSystemTime(new Date("2026-12-19T02:30:00.000Z"));
-    const beforeMidnight = hourlyAt("2026-12-19T02:00:00.000Z", 18);
-    const afterMidnight = hourlyAt("2026-12-19T03:00:00.000Z", 17);
+    const beforeMidnight = buildWeatherPoint(
+      epochSeconds("2026-12-19T02:00:00.000Z"),
+      18,
+    );
+    const afterMidnight = buildWeatherPoint(
+      epochSeconds("2026-12-19T03:00:00.000Z"),
+      17,
+    );
     useWeatherStore.setState({
-      data: weatherAt([beforeMidnight, afterMidnight]),
+      data: weatherAt([
+        {
+          epochSeconds: epochSeconds("2026-12-19T02:00:00.000Z"),
+          temperature: 18,
+        },
+        {
+          epochSeconds: epochSeconds("2026-12-19T03:00:00.000Z"),
+          temperature: 17,
+        },
+      ]),
     });
 
     const { result } = renderHook(() => useWeather());
@@ -80,8 +107,14 @@ describe("useWeather - hora actual y selectores", () => {
 
   it("recalcula currentHour si cambia el offset de la zona horaria", () => {
     jest.setSystemTime(new Date("2026-12-18T04:30:00.000Z"));
-    const utcEntry = hourlyAt("2026-12-18T04:00:00.000Z", 20);
-    const indiaEntry = hourlyAt("2026-12-18T04:30:00.000Z", 30);
+    const utcEntry = {
+      epochSeconds: epochSeconds("2026-12-18T04:00:00.000Z"),
+      temperature: 20,
+    };
+    const indiaEntry = {
+      epochSeconds: epochSeconds("2026-12-18T04:30:00.000Z"),
+      temperature: 30,
+    };
     useWeatherStore.setState({
       data: weatherAt([utcEntry, indiaEntry], {
         timezone: "UTC",
@@ -90,7 +123,9 @@ describe("useWeather - hora actual y selectores", () => {
     });
 
     const { result } = renderHook(() => useWeather());
-    expect(result.current.currentHour).toEqual(utcEntry);
+    expect(result.current.currentHour).toEqual(
+      buildWeatherPoint(utcEntry.epochSeconds, utcEntry.temperature),
+    );
 
     act(() => {
       useWeatherStore.setState({
@@ -101,7 +136,9 @@ describe("useWeather - hora actual y selectores", () => {
       });
     });
 
-    expect(result.current.currentHour).toEqual(indiaEntry);
+    expect(result.current.currentHour).toEqual(
+      buildWeatherPoint(indiaEntry.epochSeconds, indiaEntry.temperature),
+    );
   });
 
   it("no re-renderiza cuando cambia estado no seleccionado del store", () => {
@@ -121,15 +158,40 @@ describe("useWeather - hora actual y selectores", () => {
     expect(renders).toBe(initialRenders);
 
     act(() => {
+      useWeatherStore.setState({ fetchParams: { latitude: 1, longitude: 2 } });
+    });
+    expect(renders).toBe(initialRenders);
+
+    act(() => {
       useWeatherStore.setState({ loading: true });
     });
     expect(renders).toBe(initialRenders + 1);
   });
 
+  it("expone el bloque current de la respuesta v2", () => {
+    const current = {
+      time: epochSeconds("2026-12-18T04:15:00.000Z"),
+      intervalSeconds: 900,
+      temperature_2m: 21,
+    };
+    useWeatherStore.setState({
+      data: buildWeatherResponse({ current }),
+    });
+
+    const { result } = renderHook(() => useWeather());
+    expect(result.current.current).toEqual(current);
+  });
+
   it("recalcula currentHour cuando llegan datos con offset despues de montar", () => {
     jest.setSystemTime(new Date("2026-12-18T04:10:00.000Z"));
-    const hourNine = hourlyAt("2026-12-18T03:30:00.000Z", 9);
-    const hourTen = hourlyAt("2026-12-18T04:30:00.000Z", 10);
+    const hourNine = {
+      epochSeconds: epochSeconds("2026-12-18T03:30:00.000Z"),
+      temperature: 9,
+    };
+    const hourTen = {
+      epochSeconds: epochSeconds("2026-12-18T04:30:00.000Z"),
+      temperature: 10,
+    };
 
     const { result } = renderHook(() => useWeather());
     expect(result.current.currentHour).toBeNull();
@@ -144,13 +206,21 @@ describe("useWeather - hora actual y selectores", () => {
       });
     });
 
-    expect(result.current.currentHour).toEqual(hourTen);
+    expect(result.current.currentHour).toEqual(
+      buildWeatherPoint(hourTen.epochSeconds, hourTen.temperature),
+    );
   });
 
   it("el tick usa el offset de los datos para fracciones de hora", () => {
     jest.setSystemTime(new Date("2026-12-18T04:10:00.000Z"));
-    const current = hourlyAt("2026-12-18T04:00:00.000Z", 28);
-    const next = hourlyAt("2026-12-18T04:30:00.000Z", 29);
+    const current = {
+      epochSeconds: epochSeconds("2026-12-18T04:00:00.000Z"),
+      temperature: 28,
+    };
+    const next = {
+      epochSeconds: epochSeconds("2026-12-18T04:30:00.000Z"),
+      temperature: 29,
+    };
     useWeatherStore.setState({
       data: weatherAt([current, next], {
         timezone: "Asia/Kolkata",
@@ -159,11 +229,15 @@ describe("useWeather - hora actual y selectores", () => {
     });
 
     const { result } = renderHook(() => useWeather());
-    expect(result.current.currentHour).toEqual(current);
+    expect(result.current.currentHour).toEqual(
+      buildWeatherPoint(current.epochSeconds, current.temperature),
+    );
 
     act(() => {
       jest.advanceTimersByTime(20 * 60 * 1000);
     });
-    expect(result.current.currentHour).toEqual(next);
+    expect(result.current.currentHour).toEqual(
+      buildWeatherPoint(next.epochSeconds, next.temperature),
+    );
   });
 });

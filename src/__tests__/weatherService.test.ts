@@ -15,6 +15,8 @@ import { WeatherData } from "../types/apiTypes";
 // Mock global fetch
 global.fetch = jest.fn();
 
+const epochSeconds = (iso: string): number => Date.parse(iso) / 1000;
+
 describe("weatherService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -31,20 +33,33 @@ describe("weatherService", () => {
       latitude: 40.7128,
       longitude: -74.006,
       timezone: "America/New_York",
+      utc_offset_seconds: -18000,
+      hourly_units: {
+        time: "unixtime",
+        temperature_2m: "°C",
+        weather_code: "wmo code",
+      },
       hourly: {
         time: [
-          new Date("2025-01-01T00:00:00Z"),
-          new Date("2025-01-01T01:00:00Z"),
+          epochSeconds("2025-01-01T05:00:00Z"),
+          epochSeconds("2025-01-01T06:00:00Z"),
         ],
         temperature_2m: [20, 19],
         weather_code: [0, 1],
       },
+      daily_units: {
+        time: "unixtime",
+        temperature_2m_max: "°C",
+        temperature_2m_min: "°C",
+        sunrise: "unixtime",
+        sunset: "unixtime",
+      },
       daily: {
-        time: [new Date("2025-01-01")],
+        time: [epochSeconds("2025-01-01T05:00:00Z")],
         temperature_2m_max: [25],
         temperature_2m_min: [15],
-        sunrise: [new Date("2025-01-01T07:00:00Z")],
-        sunset: [new Date("2025-01-01T18:00:00Z")],
+        sunrise: [epochSeconds("2025-01-01T12:00:00Z")],
+        sunset: [epochSeconds("2025-01-01T22:00:00Z")],
       },
     };
 
@@ -77,9 +92,13 @@ describe("weatherService", () => {
       expect(result).toHaveProperty("latitude", 40.7128);
       expect(result).toHaveProperty("longitude", -74.006);
       expect(result).toHaveProperty("timezone", "America/New_York");
-      expect(result).toHaveProperty("currentDay");
-      expect(result).toHaveProperty("pastDay");
-      expect(result).toHaveProperty("forecast");
+      expect(result).toHaveProperty("utcOffsetSeconds", -18000);
+      expect(result).toHaveProperty("hourly");
+      expect(result).toHaveProperty("daily");
+      expect(result).not.toHaveProperty("current");
+      expect(result).not.toHaveProperty("currentDay");
+      expect(result).not.toHaveProperty("pastDay");
+      expect(result).not.toHaveProperty("forecast");
     });
 
     it("should handle 500 server errors", async () => {
@@ -164,9 +183,75 @@ describe("weatherService", () => {
       expect(url.searchParams.get("daily")).toBe(
         "temperature_2m_max,temperature_2m_min",
       );
-      expect(url.searchParams.get("timezone")).toBe("America/Sao_Paulo");
+      expect(url.searchParams.get("timezone")).toBe("auto");
       expect(url.searchParams.get("past_days")).toBe("0");
       expect(url.searchParams.get("forecast_days")).toBe("7");
+      expect(url.searchParams.get("current")).toBeNull();
+    });
+
+    it("should expose only requested defaults even when raw includes extra blocks", async () => {
+      const rawWithExtras: WeatherData = {
+        ...mockApiResponse,
+        hourly_units: {
+          ...mockApiResponse.hourly_units,
+          wind_speed_10m: "km/h",
+        },
+        hourly: {
+          ...mockApiResponse.hourly,
+          wind_speed_10m: [15, 18],
+        },
+        daily_units: {
+          ...mockApiResponse.daily_units,
+          precipitation_sum: "mm",
+        },
+        daily: {
+          ...mockApiResponse.daily,
+          precipitation_sum: [2.5],
+        },
+        minutely_15_units: {
+          time: "unixtime",
+          temperature_2m: "°C",
+        },
+        minutely_15: {
+          time: [epochSeconds("2025-01-01T05:00:00Z")],
+          temperature_2m: [20],
+        },
+        current_units: {
+          time: "unixtime",
+          temperature_2m: "°C",
+        },
+        current: {
+          time: epochSeconds("2025-01-01T05:00:00Z"),
+          temperature_2m: 20,
+        },
+      };
+      (global.fetch as jest.Mock).mockResolvedValueOnce({
+        ok: true,
+        json: async () => rawWithExtras,
+      });
+
+      const result = await fetchWeather({
+        latitude: 40.7128,
+        longitude: -74.006,
+      });
+
+      expect(result).not.toHaveProperty("error");
+      const response = result as Exclude<typeof result, FetchError>;
+      expect(Object.keys(response.hourly?.values ?? {})).toEqual([
+        "temperature_2m",
+        "weather_code",
+      ]);
+      expect(Object.keys(response.hourly?.units ?? {})).toEqual([
+        "temperature_2m",
+        "weather_code",
+      ]);
+      expect(Object.keys(response.daily?.values ?? {})).toEqual([
+        "temperature_2m_max",
+        "temperature_2m_min",
+      ]);
+      expect(response.minutely15).toBeUndefined();
+      expect(response.current).toBeUndefined();
+      expect(response.currentUnits).toBeUndefined();
     });
 
     it("should build a time interval query and forward current params", async () => {

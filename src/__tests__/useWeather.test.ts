@@ -3,12 +3,17 @@ import { useWeather } from "../hooks/useWeather";
 import { useWeatherStore } from "../store/useWeatherStore";
 import { fetchWeather as mockFetchWeather } from "../services/weatherService";
 import {
-  StructureWeatherData,
   ErrorType,
-  MessageType,
   FetchWeatherProps,
+  MessageType,
+  WeatherResponse,
 } from "../types/weatherTypes";
 import { WEATHER_CONSTANTS } from "../utils/constants";
+import {
+  buildHourlySeries,
+  buildWeatherPoint,
+  buildWeatherResponse,
+} from "../__tests-utils__/weatherResponseBuilder";
 
 // Mock del servicio fetchWeather para aislar las pruebas de llamadas reales a la API
 jest.mock("../services/weatherService", () => ({
@@ -17,24 +22,12 @@ jest.mock("../services/weatherService", () => ({
 
 describe("Weather System Tests", () => {
   // Datos simulados para pruebas exitosas
-  const mockWeatherData: StructureWeatherData = {
-    latitude: 40.7128,
-    longitude: -74.006,
-    timezone: "America/New_York",
-    currentDay: {
-      day: { value: new Date("2025-01-01"), unit: "iso8601" },
-      temperatureMax: { value: 25, unit: "ºC" },
-      temperatureMin: { value: 15, unit: "ºC" },
-      hourly: [
-        {
-          hour: { value: new Date("2025-01-01T12:00:00Z"), unit: "iso8601" },
-          temperature: { value: 20, unit: "ºC" },
-        },
-      ],
-    },
-    pastDay: [],
-    forecast: [],
-  };
+  const mockWeatherData: WeatherResponse = buildWeatherResponse({
+    hourly: buildHourlySeries([
+      { epochSeconds: 1767225600, temperature: 20 },
+      { epochSeconds: 1767229200, temperature: 21 },
+    ]),
+  });
 
   // Restaurar el estado inicial del store y limpiar mocks antes de cada test
   beforeEach(() => {
@@ -115,21 +108,12 @@ describe("Weather System Tests", () => {
         useWeatherStore.setState({ data: mockWeatherData });
       });
       expect(result.current.getAllWeatherData()).toEqual(mockWeatherData);
-      expect(result.current.getCurrentDayWeather()).toEqual(
-        mockWeatherData.currentDay,
-      );
-      expect(result.current.getPastDayWeather()).toEqual(
-        mockWeatherData.pastDay,
-      );
-      expect(result.current.getForecastWeather()).toEqual(
-        mockWeatherData.forecast,
-      );
     });
 
     it("should handle loading state correctly", async () => {
       // El estado loading debe reflejar correctamente el ciclo de la petición
-      let resolvePromise: (value: StructureWeatherData) => void;
-      const promise = new Promise<StructureWeatherData>((resolve) => {
+      let resolvePromise: (value: WeatherResponse) => void;
+      const promise = new Promise<WeatherResponse>((resolve) => {
         resolvePromise = resolve;
       });
       (mockFetchWeather as jest.Mock).mockReturnValue(promise);
@@ -212,14 +196,11 @@ describe("Weather System Tests", () => {
 
     it("should return all weather data", () => {
       // getAllWeatherData debe devolver los datos completos almacenados
-      const mockData: StructureWeatherData = {
-        currentDay: {},
-        pastDay: [],
-        forecast: [],
+      const mockData = buildWeatherResponse({
         timezone: WEATHER_CONSTANTS.DEFAULT_TIMEZONE,
         latitude: 0,
         longitude: 0,
-      };
+      });
       useWeatherStore.setState({ data: mockData });
       const { result } = renderHook(() => useWeatherStore());
       expect(result.current.getAllWeatherData()).toEqual(mockData);
@@ -227,37 +208,25 @@ describe("Weather System Tests", () => {
 
     it("should return current hour weather", () => {
       // getCurrentHourWeather debe devolver el dato horario actual si existe
-      const timezoneTest = "America/New_York";
-      const mockData: StructureWeatherData = {
-        latitude: 40.7128,
-        longitude: -74.006,
-        timezone: timezoneTest,
-        currentDay: {
-          hourly: [
-            {
-              hour: { value: new Date(), unit: "iso8601" },
-              temperature: { value: 20, unit: "ºC" },
-            },
-          ],
-        },
-        pastDay: [],
-        forecast: [],
-      };
+      const nowEpochSeconds = Math.floor(Date.now() / 1000);
+      const mockData = buildWeatherResponse({
+        timezone: "UTC",
+        utcOffsetSeconds: 0,
+        hourly: buildHourlySeries([
+          { epochSeconds: nowEpochSeconds, temperature: 20 },
+        ]),
+      });
       useWeatherStore.setState({ data: mockData });
       const { result } = renderHook(() => useWeatherStore());
-      const expected = mockData.currentDay.hourly
-        ? mockData.currentDay.hourly[0]
-        : null;
-      expect(result.current.getCurrentHourWeather()).toEqual(expected);
+      expect(result.current.getCurrentHourWeather()).toEqual(
+        buildWeatherPoint(nowEpochSeconds, 20),
+      );
     });
 
     it("should return null if no data is available", () => {
-      // Todos los getters deben devolver null si no hay datos
+      // Los getters deben devolver null si no hay datos
       const { result } = renderHook(() => useWeatherStore());
       expect(result.current.getAllWeatherData()).toBeNull();
-      expect(result.current.getCurrentDayWeather()).toBeNull();
-      expect(result.current.getPastDayWeather()).toBeNull();
-      expect(result.current.getForecastWeather()).toBeNull();
       expect(result.current.getCurrentHourWeather()).toBeNull();
     });
 
@@ -267,22 +236,20 @@ describe("Weather System Tests", () => {
         latitude: 40.7128,
         longitude: -74.006,
       };
-      (mockFetchWeather as jest.Mock).mockResolvedValue({
-        latitude: params.latitude,
-        longitude: params.longitude,
-      });
-      const now = Date.now();
-      useWeatherStore.setState({
-        data: {
+      (mockFetchWeather as jest.Mock).mockResolvedValue(
+        buildWeatherResponse({
           latitude: params.latitude,
           longitude: params.longitude,
-          timezone: "America/New_York",
-          currentDay: {},
-          pastDay: [],
-          forecast: [],
-        },
+        }),
+      );
+      const now = Date.now();
+      useWeatherStore.setState({
+        data: buildWeatherResponse({
+          latitude: params.latitude,
+          longitude: params.longitude,
+        }),
         fetchParams: params,
-        lastFetchTime: now, // asumiendo que la lógica interna se basa en lastFetchTime
+        lastFetchTime: now,
       });
       const { result } = renderHook(() => useWeatherStore());
       await act(async () => {
@@ -296,19 +263,17 @@ describe("Weather System Tests", () => {
 
     it("should fetch new data if cached data is expired", async () => {
       // Debe llamar a la API si los datos en caché han expirado
-      (mockFetchWeather as jest.Mock).mockResolvedValue({
-        latitude: 40.7128,
-        longitude: -74.006,
-      });
-      useWeatherStore.setState({
-        data: {
+      (mockFetchWeather as jest.Mock).mockResolvedValue(
+        buildWeatherResponse({
           latitude: 40.7128,
           longitude: -74.006,
-          timezone: "America/New_York",
-          currentDay: {},
-          pastDay: [],
-          forecast: [],
-        },
+        }),
+      );
+      useWeatherStore.setState({
+        data: buildWeatherResponse({
+          latitude: 40.7128,
+          longitude: -74.006,
+        }),
         lastFetchTime: Date.now() - 1000 * 60 * 60 * 24, // 24 horas atrás
       });
       const { result } = renderHook(() => useWeatherStore());
@@ -328,15 +293,16 @@ describe("Weather System Tests", () => {
       // El hook debe exponer todas las propiedades y métodos esperados
       const { result } = renderHook(() => useWeather());
       expect(result.current).toHaveProperty("data");
-      expect(result.current).toHaveProperty("currentDay");
-      expect(result.current).toHaveProperty("pastDays");
-      expect(result.current).toHaveProperty("forecast");
+      expect(result.current).toHaveProperty("current");
       expect(result.current).toHaveProperty("currentHour");
       expect(result.current).toHaveProperty("isLoading");
       expect(result.current).toHaveProperty("error");
       expect(result.current).toHaveProperty("fetchWeather");
       expect(result.current).toHaveProperty("setAutoRefresh");
       expect(result.current).toHaveProperty("clearError");
+      expect(result.current).not.toHaveProperty("currentDay");
+      expect(result.current).not.toHaveProperty("pastDays");
+      expect(result.current).not.toHaveProperty("forecast");
     });
 
     it("should handle auto-refresh setup", () => {
@@ -398,9 +364,6 @@ describe("Weather System Tests", () => {
       });
       // Verifica que los datos se reflejan correctamente en el hook
       expect(result.current.data).toEqual(mockWeatherData);
-      expect(result.current.currentDay).toEqual(mockWeatherData.currentDay);
-      expect(result.current.pastDays).toEqual(mockWeatherData.pastDay);
-      expect(result.current.forecast).toEqual(mockWeatherData.forecast);
       expect(result.current.isLoading).toBe(false);
       expect(result.current.error).toBeNull();
     });

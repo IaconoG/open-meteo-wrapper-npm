@@ -8,10 +8,15 @@ Un wrapper completo para la API de Open-Meteo que proporciona hooks de React y s
 - ✅ **Servicio puro** sin dependencias de React
 - ✅ **TypeScript completo** con tipos seguros
 - ✅ **Dos modos de consulta**: `forecast_length` y `time_interval`
+- ✅ **Datos cada 15 minutos** mediante `minutely_15`
+- ✅ **Series alineadas** en epoch seconds con huecos reales como `null`
+- ✅ **Unidades crudas de Open-Meteo** por bloque, sin conversiones silenciosas
 - ✅ **Caché inteligente** para optimizar las llamadas a la API
 - ✅ **Manejo de errores robusto**
 - ✅ **Auto-refresh programable**
 - ✅ **Selectores atómicos** en el hook y `currentHour` actualizado en cada cambio de hora local
+- ✅ **Selectores puros exportados** (`selectDayView`, `selectCurrent`, `selectPast`, `selectFuture`)
+- ✅ **Guard `isFetchError`** para discriminar `WeatherResponse` de `FetchError`
 - ✅ **Validación previa de parámetros** con errores estructurados
 - ✅ **Enums exportados en runtime** (parámetros, modos, errores, riesgo UV y descripciones WMO)
 - ✅ **Zero configuración** - funciona out-of-the-box
@@ -28,7 +33,12 @@ npm install @i-giann/open-meteo-wrapper
 
 ```typescript
 import { useEffect } from "react";
-import { useWeather, HourlyParams, DailyParams } from "@i-giann/open-meteo-wrapper";
+import {
+  useWeather,
+  CurrentParams,
+  HourlyParams,
+  DailyParams,
+} from "@i-giann/open-meteo-wrapper";
 
 function WeatherComponent() {
   const { data, isLoading, error, fetchWeather } = useWeather();
@@ -37,10 +47,11 @@ function WeatherComponent() {
     fetchWeather({
       latitude: 40.7128,
       longitude: -74.006,
+      current: [CurrentParams.Temperature, CurrentParams.WeatherCode],
       hourly: [HourlyParams.Temperature, HourlyParams.WeatherCode],
       daily: [DailyParams.TemperatureMax, DailyParams.TemperatureMin],
     });
-  }, []);
+  }, [fetchWeather]);
 
   if (isLoading) return <div>Cargando...</div>;
   if (error) return <div>Error: {error.error}</div>;
@@ -48,7 +59,10 @@ function WeatherComponent() {
   return (
     <div>
       <h1>Clima Actual</h1>
-      <p>Temperatura: {data?.currentDay?.temperatureMax?.value}°C</p>
+      <p>
+        Temperatura: {data?.current?.temperature_2m ?? "—"}{" "}
+        {data?.currentUnits?.temperature_2m}
+      </p>
     </div>
   );
 }
@@ -61,12 +75,14 @@ import {
   fetchWeather,
   HourlyParams,
   DailyParams,
+  Minutely15Params,
 } from "@i-giann/open-meteo-wrapper";
 
 async function getWeatherData() {
   const result = await fetchWeather({
     latitude: 40.7128,
     longitude: -74.006,
+    minutely_15: [Minutely15Params.Temperature, Minutely15Params.Precipitation],
     hourly: [HourlyParams.Temperature, HourlyParams.RelativeHumidity],
     daily: [DailyParams.TemperatureMax, DailyParams.TemperatureMin],
   });
@@ -109,31 +125,57 @@ const result = await fetchWeather({
 
 ```typescript
 const {
-  data, // Datos meteorológicos estructurados
-  currentDay, // Datos del día actual
-  pastDays, // Datos de días pasados
-  forecast, // Pronóstico futuro
-  currentHour, // Datos de la hora actual
+  data, // WeatherResponse | null
+  current, // CurrentWeather | null
+  currentHour, // WeatherPoint<HourlyValues> | null
   isLoading, // Estado de carga
-  error, // Error si existe
+  error, // FetchError | null
   fetchWeather, // Función para obtener datos
   setAutoRefresh, // Configurar auto-refresh
   clearError, // Limpiar errores
 } = useWeather();
 ```
 
-`currentHour` se recalcula automáticamente al cambiar la hora local (usando `utcOffsetSeconds` de los datos). El hook usa selectores atómicos para no re-renderizar ante cambios de campos que no consume (por ejemplo, `lastFetchTime`).
+`current` expone el bloque `current` del contrato v2 (solo si se solicitó). `currentHour` es el punto de la serie
+horaria correspondiente a la hora local actual; incluye `time` (epoch seconds) y `values` alineados. Se recalcula
+automáticamente al cambiar la hora local (usando `utcOffsetSeconds` de los datos). El hook usa selectores atómicos
+para no re-renderizar ante cambios de campos que no consume (por ejemplo, `lastFetchTime` o `fetchParams`). El store
+tampoco persiste `data` en el navegador; solo la configuración `autoRefresh`.
+
+Para vistas derivadas por día, hora actual, pasado o futuro usa los selectores puros:
+
+```typescript
+import {
+  selectCurrent,
+  selectDayView,
+  selectFuture,
+  selectPast,
+} from "@i-giann/open-meteo-wrapper";
+
+const hourly = data?.hourly;
+if (!hourly) return;
+
+const today = selectDayView(hourly, "2025-01-01", data.utcOffsetSeconds);
+const current = selectCurrent(data);
+const nowMs = Date.now();
+const past = selectPast(hourly, nowMs, data.utcOffsetSeconds);
+const future = selectFuture(hourly, nowMs, data.utcOffsetSeconds);
+```
+
+Consulta la [referencia de selectores](./docs/api-reference/selectors.md) para las variantes y los selectores de
+bajo nivel.
 
 ### fetchWeather Service
 
 ```typescript
 const result = await fetchWeather({
-  latitude: number,           // Latitud (requerido)
-  longitude: number,          // Longitud (requerido)
-  hourly?: HourlyParams[],    // Parámetros por hora (por defecto: temperature_2m, weather_code)
-  daily?: DailyParams[],      // Parámetros diarios (por defecto: temperature_2m_max, temperature_2m_min)
-  current?: CurrentParams[],  // Parámetros current (por defecto: weather_code, temperature_2m, relative_humidity_2m, apparent_temperature)
-  timezone?: string,          // Zona horaria (por defecto: America/Sao_Paulo)
+  latitude: number,           // Latitud (requerido, -90 a 90)
+  longitude: number,          // Longitud (requerido, -180 a 180)
+  minutely_15?: Minutely15Params[], // Variables cada 15 minutos (sin valor por defecto)
+  hourly?: HourlyParams[],    // Variables por hora (por defecto: temperature_2m, weather_code)
+  daily?: DailyParams[],      // Variables diarias (por defecto: temperature_2m_max, temperature_2m_min)
+  current?: CurrentParams[],  // Variables current (sin valor por defecto)
+  timezone?: string,          // Zona horaria (por defecto: auto)
   mode?: WeatherQueryMode,    // forecast_length (por defecto) o time_interval
 
   // Comunes opcionales
@@ -147,10 +189,10 @@ const result = await fetchWeather({
   // Solo modo forecast_length (valor por defecto)
   past_days?: number,         // Entero 0-92
   forecast_days?: number,     // Entero 0-16
-  past_hours?: number,        // Entero > 0
-  forecast_hours?: number,    // Entero > 0
-  past_minutely_15?: number,  // Entero > 0
-  forecast_minutely_15?: number, // Entero > 0
+  past_hours?: number,        // Entero 1-2208
+  forecast_hours?: number,    // Entero 1-384
+  past_minutely_15?: number,  // Entero 0-8832 (pasos de 15 min)
+  forecast_minutely_15?: number, // Entero 0-1536 (pasos de 15 min)
 
   // Solo modo time_interval
   start_date?: string,        // Requerido: YYYY-MM-DD
@@ -162,11 +204,63 @@ const result = await fetchWeather({
 });
 ```
 
-La consulta siempre envía `timeformat=unixtime` de forma interna. Antes de llamar a la API se validan los rangos, fechas, horas, unidades, `cell_selection`, `models` y `elevation`; si algo es inválido, `fetchWeather` devuelve un `FetchError` con `status: 400`, `type: "warning"` y `errorType: "api_error"` sin realizar la petición HTTP.
+La consulta siempre envía `timeformat=unixtime` de forma interna. Antes de llamar a la API se validan los rangos,
+fechas, horas, unidades, `cell_selection`, `models`, `elevation` y que `minutely_15` incluya variables si se pide un
+rango `minutely_15`; si algo es inválido, `fetchWeather` devuelve un `FetchError` con `status: 400`,
+`type: "warning"` y `errorType: "api_error"` sin realizar la petición HTTP.
 
-Cuando se usa `time_interval`, el servicio consulta la API con `start_date` y `end_date` y mantiene la forma de retorno actual. En ese caso, `currentDay` sigue apuntando al primer día del intervalo y `pastDay` queda vacío. En modo `forecast_length` (predeterminado), `currentDay` corresponde al día índice `past_days` y `forecast` a los días posteriores.
+El resultado exitoso es `WeatherResponse`:
+
+- `minutely15`, `hourly` y `daily` son `TimeSeries` con `resolution`, `time` (epoch seconds), `values` alineados
+  1:1 y `units` crudas de Open-Meteo.
+- Un hueco de la API se conserva como `null` y una variable no solicitada no aparece.
+- `current` es un bloque plano con `time` y solo existe si se solicita explícitamente.
+- `currentUnits` contiene las unidades crudas de las variables current solicitadas.
+- `utcOffsetSeconds` es el offset de la zona resuelto por Open-Meteo al momento del request y se mantiene fijo
+  en toda la respuesta, incluso si el rango cruza un cambio de horario de verano. Los selectores usan ese offset
+  fijo para agrupar por día local.
+
+El `timezone` por defecto es `"auto"`, que Open-Meteo resuelve a partir de las coordenadas.
 
 ## 🎯 Parámetros Disponibles
+
+### Parámetros cada 15 minutos (Minutely15Params)
+
+- `Minutely15Params.Temperature` (`temperature_2m`) - Temperatura a 2m
+- `Minutely15Params.RelativeHumidity` (`relative_humidity_2m`) - Humedad relativa
+- `Minutely15Params.DewPoint` (`dew_point_2m`) - Punto de rocío
+- `Minutely15Params.ApparentTemperature` (`apparent_temperature`) - Sensación térmica
+- `Minutely15Params.PrecipitationProbability` (`precipitation_probability`) - Probabilidad de precipitación
+- `Minutely15Params.Precipitation` (`precipitation`) - Precipitación
+- `Minutely15Params.Rain` (`rain`) - Lluvia
+- `Minutely15Params.Showers` (`showers`) - Chubascos
+- `Minutely15Params.Snowfall` (`snowfall`) - Nieve
+- `Minutely15Params.SnowDepth` (`snow_depth`) - Profundidad de nieve
+- `Minutely15Params.WeatherCode` (`weather_code`) - Código meteorológico WMO
+- `Minutely15Params.PressureMsl` (`pressure_msl`) - Presión al nivel del mar
+- `Minutely15Params.SurfacePressure` (`surface_pressure`) - Presión superficial
+- `Minutely15Params.CloudCover` (`cloud_cover`) - Cobertura de nubes
+- `Minutely15Params.Visibility` (`visibility`) - Visibilidad
+- `Minutely15Params.WindSpeed` (`wind_speed_10m`) - Velocidad del viento
+- `Minutely15Params.WindDirection` (`wind_direction_10m`) - Dirección del viento
+- `Minutely15Params.WindGusts` (`wind_gusts_10m`) - Ráfagas de viento
+- `Minutely15Params.UvIndex` (`uv_index`) - Índice UV
+- `Minutely15Params.IsDay` (`is_day`) - Indicador de día/noche
+
+#### Disponibilidad y límites de `minutely_15`
+
+- Los datos nativos de 15 minutos solo están disponibles para modelos de alta resolución: NOAA RRFS en
+  Norteamérica y DWD ICON-D2 / ICON-D2 RUC y Météo-France AROME en partes de Europa central. La disponibilidad
+  depende de la ubicación y de los `models` solicitados.
+- Donde el modelo solo publica datos horarios, Open-Meteo interpola a intervalos de 15 minutos; esos valores no
+  son observaciones nativas de 15 minutos.
+- `minutely_15` no se solicita por defecto y no tiene variables por defecto. Si se indica un rango
+  `past_minutely_15`/`forecast_minutely_15` o `start_minutely_15`/`end_minutely_15`, hay que incluir al menos una
+  variable.
+- `past_minutely_15` y `forecast_minutely_15` se cuentan en pasos de 15 minutos (96 pasos = 1 día), con máximos
+  de 8832 y 1536 respectivamente.
+- `utcOffsetSeconds` es un offset fijo por request: los cambios de horario de verano dentro del rango no se
+  aplican al agrupamiento por día local.
 
 ### Parámetros Horarios (HourlyParams)
 
@@ -238,7 +332,7 @@ Cuando se usa `time_interval`, el servicio consulta la API con `start_date` y `e
 - `MessageType`: `SUCCESS` (`success`), `ERROR` (`error`), `WARNING` (`warning`), `INFO` (`info`).
 - `ErrorType`: `NETWORK_ERROR` (`network_error`), `API_ERROR` (`api_error`), `DATA_ERROR` (`data_error`), `UNKNOWN_ERROR` (`unknown_error`).
 - `UvRiskLevels`: `UNKNOWN` (`Desconocido`), `LOW` (`Bajo`), `MODERATE` (`Moderado`), `HIGH` (`Alto`).
-- `WeatherDescriptions`: descripciones WMO en español (por ejemplo `WeatherDescriptions.clear_sky` = `"Cielo despejado"`). Consulta la lista completa en [docs/types.md](./docs/types.md#weatherdescriptions).
+- `WeatherDescriptions`: descripciones WMO en español (por ejemplo `WeatherDescriptions.clear_sky` = `"Cielo despejado"`). Consulta la lista completa en [docs/types.md](./docs/types.md#weatherdescriptions-y-uvrisklevels).
 
 ## 🔧 Configuración Avanzada
 
@@ -251,7 +345,9 @@ setAutoRefresh(true); // Actualización automática a medianoche
 
 ### Caché personalizado
 
-El hook incluye caché inteligente de 10 minutos por defecto.
+El store incluye caché inteligente de 10 minutos por defecto. El store persiste solo `autoRefresh` (versión `3`
+del almacenamiento); `data`, `fetchParams` y `lastFetchTime` no se guardan, así que después de recargar hay que
+volver a llamar a `fetchWeather`.
 
 ## ✅ Best Practices
 
@@ -272,9 +368,11 @@ fetchWeather({
 ### 2. Manejo de errores
 
 ```typescript
+import { isFetchError } from "@i-giann/open-meteo-wrapper";
+
 const result = await fetchWeather({ latitude: 0, longitude: 0 });
 
-if ("error" in result) {
+if (isFetchError(result)) {
   console.error(`${result.type}: ${result.error}`);
   return;
 }
@@ -282,15 +380,21 @@ if ("error" in result) {
 console.log("Datos obtenidos:", result);
 ```
 
+`isFetchError` también discrimina `FetchError` de `WeatherResponse` sin lanzar excepciones; `"error" in result`
+sigue funcionando.
+
 ### 3. Parámetros opcionales
 
 ```typescript
 fetchWeather({
   latitude: 40.7128,
   longitude: -74.006,
-  timezone: "America/New_York", // Por defecto: America/Sao_Paulo
+  timezone: "America/New_York", // Por defecto: auto
   past_days: 1, // Datos históricos
   forecast_days: 7, // Pronóstico a futuro
+  past_minutely_15: 1, // Pasos de 15 min pasados (96 = 1 día)
+  forecast_minutely_15: 1, // Pasos de 15 min de pronóstico (96 = 1 día)
+  minutely_15: [Minutely15Params.Precipitation],
 });
 ```
 
@@ -326,6 +430,7 @@ Visita la carpeta `docs/` (incluida en el paquete publicado) para ejemplos compl
 - [Referencia de `fetchWeather`](./docs/api-reference/fetchWeather.md)
 - [Referencia de `useWeather`](./docs/api-reference/useWeather.md)
 - [Referencia de `useWeatherStore`](./docs/api-reference/useWeatherStore.md)
+- [Referencia de selectores puros](./docs/api-reference/selectors.md)
 - [Guía de actualización](./docs/UPGRADE_GUIDE.md)
 - [Historial de cambios](./CHANGELOG.md)
 

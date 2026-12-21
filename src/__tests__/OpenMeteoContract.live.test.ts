@@ -4,6 +4,7 @@ import {
   CurrentParams,
   DailyParams,
   HourlyParams,
+  Minutely15Params,
   WeatherQueryMode,
 } from "../types/weatherTypes";
 
@@ -18,6 +19,7 @@ describeLive("Open-Meteo live contract", () => {
     const result = await client.fetchRaw({
       latitude: -34.6,
       longitude: -58.4,
+      minutely_15: Object.values(Minutely15Params),
       hourly: Object.values(HourlyParams),
       daily: Object.values(DailyParams),
       current: Object.values(CurrentParams),
