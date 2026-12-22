@@ -137,7 +137,7 @@ const future = data?.hourly
 const firstHourTemp = future?.values.temperature_2m?.[0] ?? null;
 ```
 
-Para el día local actual de una serie también puedes usar `selectCurrent(data)` o `getCurrentSeriesPoint(serie, nowMs, offsetSeconds)`.
+Para el punto actual de una serie o de una respuesta completa también puedes usar `selectCurrent(data)` o `getCurrentSeriesPoint(serie, nowMs, offsetSeconds)`.
 
 #### 3. Unidades y timestamps
 

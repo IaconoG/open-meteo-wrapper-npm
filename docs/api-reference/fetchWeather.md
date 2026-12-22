@@ -20,8 +20,8 @@ cuando se necesita obtener datos sin utilizar hooks.
 | `current` | `CurrentParams[]` | (Opcional) Variables actuales. Sin valor por defecto; el bloque solo se devuelve si se solicita. |
 | `timezone` | `string` | (Opcional) Zona horaria. Valor por defecto: `auto` (resuelta por Open-Meteo según las coordenadas). |
 | `mode` | `WeatherQueryMode` | (Opcional) Modo de consulta. Valor por defecto: `forecast_length`. |
-| `past_days` | `number` | (Opcional) Días pasados (entero 0-92). Válido en modo `forecast_length`. |
-| `forecast_days` | `number` | (Opcional) Días de pronóstico (entero 0-16). Válido en modo `forecast_length`. |
+| `past_days` | `number` | (Opcional) Días pasados (entero 0-92). Valor por defecto: `0`. Válido en modo `forecast_length`. |
+| `forecast_days` | `number` | (Opcional) Días de pronóstico (entero 0-16). Valor por defecto: `7`. Válido en modo `forecast_length`. |
 | `past_hours` | `number` | (Opcional) Horas pasadas (entero 1-2208). Válido en modo `forecast_length`. |
 | `forecast_hours` | `number` | (Opcional) Horas de pronóstico (entero 1-384). Válido en modo `forecast_length`. |
 | `past_minutely_15` | `number` | (Opcional) Pasos de 15 minutos pasados (entero 0-8832). Válido en modo `forecast_length`. |
@@ -46,6 +46,28 @@ cuando se necesita obtener datos sin utilizar hooks.
 Las unidades se devuelven crudas desde Open-Meteo en `minutely15.units`, `hourly.units`, `daily.units` y
 `currentUnits`. El adaptador no convierte valores ni mantiene una tabla `UNITS`.
 
+#### Opciones
+
+`fetchWeather` acepta un segundo argumento opcional `options`:
+
+```typescript
+fetchWeather(
+  params: FetchWeatherProps,
+  options?: {
+    client?: IWeatherApiClient;
+    adapter?: IWeatherAdapter;
+  },
+): Promise<WeatherResponse | FetchError>;
+```
+
+- `client`: implementación de `IWeatherApiClient` para reemplazar el cliente HTTP (`OpenMeteoClient`) que realiza la
+  petición.
+- `adapter`: implementación de `IWeatherAdapter` para reemplazar el adaptador (`OpenMeteoAdapter`) que normaliza la
+  respuesta cruda.
+
+Ambas interfaces se usan de forma estructural y no se exportan desde el entrypoint principal. Si se omiten, se usan
+`OpenMeteoClient` y `OpenMeteoAdapter`. Es útil para tests o para inyectar un proveedor distinto.
+
 #### Modos de consulta
 
 - `forecast_length`: usa `past_days` y `forecast_days` (o `past_hours`, `forecast_hours`,
@@ -60,13 +82,14 @@ otro.
 
 Antes de realizar la solicitud HTTP se validan:
 
-- `latitude` y `longitude` dentro de sus rangos.
-- `timezone` no vacío, `mode` permitido, `models` no vacío, unidades y `cell_selection`.
+- `latitude` y `longitude` como números finitos dentro de sus rangos.
+- `timezone` no vacío, `mode` permitido, `models` no vacío, `elevation` finito, unidades y `cell_selection`.
 - `past_days` (0-92) y `forecast_days` (0-16).
 - `past_hours` (1-2208) y `forecast_hours` (1-384).
 - `past_minutely_15` (0-8832) y `forecast_minutely_15` (0-1536).
-- Fechas y horas del modo `time_interval`, incluyendo el orden inicio/fin, y que `start_hour`/`end_hour` y
-  `start_minutely_15`/`end_minutely_15` caigan dentro de `start_date`/`end_date`.
+- Fechas y horas del modo `time_interval`, incluyendo `start_date <= end_date`, el orden inicio/fin, y que
+  `start_hour`/`end_hour` y `start_minutely_15`/`end_minutely_15` caigan dentro de `start_date`/`end_date`.
+- `minutely_15`, `hourly`, `daily` y `current` como arreglos de variables válidas de sus enums.
 - Que `minutely_15` tenga variables cuando se especifica un rango `minutely_15`.
 
 Si un parámetro es inválido, `fetchWeather` devuelve un `FetchError` con `status: 400`, `type: "warning"`,
@@ -89,8 +112,8 @@ El servicio devuelve `Promise<WeatherResponse | FetchError>`.
 
 `WeatherResponse` contiene solo los bloques solicitados que la API devolvió:
 
-- `minutely15`, `hourly` y `daily` son `TimeSeries` con `resolution`, `time` (epoch seconds), `values` alineados
-  1:1 y `units` crudas.
+- `minutely15`, `hourly` y `daily` son `TimeSeries` con `resolution`, `intervalSeconds` (`900` para `minutely_15`
+  y `3600` para `hourly`; `daily` no lo incluye), `time` (epoch seconds), `values` alineados 1:1 y `units` crudas.
 - Un hueco real de la API se conserva como `null`; una variable no solicitada no aparece.
 - `current` es un bloque plano con `time` y solo existe si se solicita. Sus valores faltantes son `null` y
   `currentUnits` incluye las unidades de las variables solicitadas.

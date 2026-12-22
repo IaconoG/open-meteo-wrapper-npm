@@ -3,7 +3,8 @@
 ## Información sobre el hook `useWeather`
 
 `useWeather` permite obtener datos meteorológicos de la API Open-Meteo. El hook utiliza un almacenamiento global con
-Zustand y expone `data`, `current`, `currentHour`, el estado de la solicitud y la acción `fetchWeather`.
+Zustand y expone `data`, `current`, `currentHour`, el estado de la solicitud, la acción `fetchWeather` y las acciones
+`setAutoRefresh` y `clearError`.
 
 ### Uso avanzado con `useWeather` (Type Safe con Enums)
 
@@ -68,13 +69,14 @@ function WeatherComponent() {
 `fetchWeather` permite obtener datos meteorológicos de la API Open-Meteo. Acepta `latitude`, `longitude`,
 `minutely_15`, `hourly`, `daily`, `current`, `timezone`, `mode`, los rangos de `forecast_length`, los rangos de
 `time_interval`, `models`, `cell_selection`, `elevation`, `temperature_unit`, `wind_speed_unit` y
-`precipitation_unit`. Consulta la referencia de [`fetchWeather`](./api-reference/fetchWeather.md) para los límites y
-la validación.
+`precipitation_unit`. Acepta además un segundo argumento opcional `options` con `client` y `adapter` para inyectar
+implementaciones personalizadas (por ejemplo, en tests). Consulta la referencia de
+[`fetchWeather`](./api-reference/fetchWeather.md) para los límites, las opciones y la validación.
 
 El servicio devuelve un `WeatherResponse` o un `FetchError` si la consulta no es válida o la API falla. En
-`WeatherResponse`, las series `minutely15`, `hourly` y `daily` incluyen `time` en epoch seconds, `values` alineados
-1:1 (con `null` en los huecos reales) y `units` crudas de Open-Meteo. `current` es un bloque plano con `time` y solo
-existe si se solicita.
+`WeatherResponse`, las series `minutely15`, `hourly` y `daily` son `TimeSeries` con `resolution`, `intervalSeconds`
+(cuando aplica), `time` en epoch seconds, `values` alineados 1:1 (con `null` en los huecos reales) y `units` crudas
+de Open-Meteo. `current` es un bloque plano con `time` y solo existe si se solicita.
 
 `minutely_15` no se pide por defecto y su disponibilidad depende de la ubicación y de los `models` solicitados: los
 datos nativos de 15 minutos provienen de NOAA RRFS en Norteamérica y de DWD ICON-D2 / ICON-D2 RUC y Météo-France

@@ -57,8 +57,8 @@ exportados y la forma normalizada de `WeatherResponse`.
 | `mode` | WeatherQueryMode.ForecastLength | Sí | Modo por defecto. |
 | `past_days` | number | Sí | Días pasados (entero entre 0 y 92). Por defecto 0. |
 | `forecast_days` | number | Sí | Días de pronóstico (entero entre 0 y 16). Por defecto 7. |
-| `past_hours` | number | Sí | Horas pasadas (entero mayor que 0). |
-| `forecast_hours` | number | Sí | Horas de pronóstico (entero mayor que 0). |
+| `past_hours` | number | Sí | Horas pasadas (entero entre 1 y 2208). |
+| `forecast_hours` | number | Sí | Horas de pronóstico (entero entre 1 y 384). |
 | `past_minutely_15` | number | Sí | Pasos de 15 minutos pasados (entero entre 0 y 8832). |
 | `forecast_minutely_15` | number | Sí | Pasos de 15 minutos de pronóstico (entero entre 0 y 1536). |
 <!-- prettier-ignore-end -->
@@ -95,8 +95,25 @@ exportados y la forma normalizada de `WeatherResponse`.
   presentes.
 - Si se especifica un rango `minutely_15`, `minutely_15` debe incluir al menos una variable.
 - `models`: arreglo no vacío de identificadores no vacíos.
+- `elevation`: número finito.
 - `cell_selection`, `temperature_unit`, `wind_speed_unit` y `precipitation_unit`: valores permitidos por sus tipos.
 - `minutely_15`, `hourly`, `daily` y `current`: arreglos de variables válidas de sus enums.
+
+### Opciones de `fetchWeather`
+
+```typescript
+fetchWeather(
+  params: FetchWeatherProps,
+  options?: {
+    client?: IWeatherApiClient;
+    adapter?: IWeatherAdapter;
+  },
+): Promise<WeatherResponse | FetchError>;
+```
+
+`client` y `adapter` permiten inyectar implementaciones personalizadas del cliente HTTP y del adaptador de
+respuesta. Si se omiten, se usan `OpenMeteoClient` y `OpenMeteoAdapter`. Las interfaces `IWeatherApiClient` e
+`IWeatherAdapter` no se exportan desde el entrypoint principal; se aceptan de forma estructural.
 
 ### CellSelection y unidades
 
