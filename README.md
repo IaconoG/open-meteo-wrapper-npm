@@ -1,6 +1,20 @@
 # @i-giann/open-meteo-wrapper
 
-Un wrapper completo para la API de Open-Meteo que proporciona hooks de React y servicios reutilizables para obtener datos meteorológicos.
+> TypeScript wrapper for the [Open-Meteo](https://open-meteo.com/) weather API — React hook + reusable services, typed forecast/current/minutely series, Zustand cache.
+
+[![npm](https://img.shields.io/npm/v/%40i-giann/open-meteo-wrapper)](https://www.npmjs.com/package/@i-giann/open-meteo-wrapper)
+[![license](https://img.shields.io/npm/l/%40i-giann/open-meteo-wrapper)](./LICENSE)
+[![types](https://img.shields.io/badge/types-TypeScript-3178C6)](https://www.npmjs.com/package/@i-giann/open-meteo-wrapper)
+
+Un wrapper completo para la API de Open-Meteo que proporciona un cliente Open-Meteo en TypeScript, el React hook `useWeather` y servicios reutilizables para obtener datos meteorológicos y de forecast.
+
+## 🎯 Por qué / Qué obtienes
+
+- **Typed Open-Meteo client**: cliente tipado con validación previa de parámetros y errores estructurados.
+- **`useWeather` hook**: React hook con selectores atómicos, auto-refresh y caché con Zustand.
+- **Series completas**: `minutely_15`, `hourly` y `daily` alineados en epoch seconds con huecos reales como `null`, más el bloque plano `current`.
+- **No silent unit conversion**: unidades crudas de Open-Meteo por bloque, sin conversiones silenciosas.
+- **ESM + CJS + types**: salida dual con declaraciones TypeScript incluidas.
 
 ## 🌟 Características
 
@@ -25,6 +39,8 @@ Un wrapper completo para la API de Open-Meteo que proporciona hooks de React y s
 
 ```bash
 npm install @i-giann/open-meteo-wrapper
+pnpm add @i-giann/open-meteo-wrapper
+yarn add @i-giann/open-meteo-wrapper
 ```
 
 ## 🚀 Uso Rápido
@@ -187,8 +203,8 @@ const result = await fetchWeather({
   precipitation_unit?: PrecipitationUnit, // mm | inch
 
   // Solo modo forecast_length (valor por defecto)
-  past_days?: number,         // Entero 0-92
-  forecast_days?: number,     // Entero 0-16
+  past_days?: number,         // Entero 0-92 (por defecto: 0)
+  forecast_days?: number,     // Entero 0-16 (por defecto: 7)
   past_hours?: number,        // Entero 1-2208
   forecast_hours?: number,    // Entero 1-384
   past_minutely_15?: number,  // Entero 0-8832 (pasos de 15 min)
@@ -204,18 +220,25 @@ const result = await fetchWeather({
 });
 ```
 
-La consulta siempre envía `timeformat=unixtime` de forma interna. Antes de llamar a la API se validan los rangos,
-fechas, horas, unidades, `cell_selection`, `models`, `elevation` y que `minutely_15` incluya variables si se pide un
-rango `minutely_15`; si algo es inválido, `fetchWeather` devuelve un `FetchError` con `status: 400`,
-`type: "warning"` y `errorType: "api_error"` sin realizar la petición HTTP.
+`fetchWeather` acepta además un segundo argumento opcional `options` con `client` y `adapter` para inyectar
+implementaciones personalizadas (útil en tests o para cambiar el proveedor).
+
+La consulta siempre envía `timeformat=unixtime` de forma interna. Antes de llamar a la API se validan `latitude`,
+`longitude`, `timezone`, `mode`, los rangos de días/horas/pasos, fechas y horas, unidades, `cell_selection`,
+`models`, `elevation`, las variables de `minutely_15`, `hourly`, `daily` y `current`, y que `minutely_15` incluya
+variables si se pide un rango `minutely_15`; si algo es inválido, `fetchWeather` devuelve un `FetchError` con
+`status: 400`, `type: "warning"` y `errorType: "api_error"` sin realizar la petición HTTP.
 
 El resultado exitoso es `WeatherResponse`:
 
-- `minutely15`, `hourly` y `daily` son `TimeSeries` con `resolution`, `time` (epoch seconds), `values` alineados
-  1:1 y `units` crudas de Open-Meteo.
+- `minutely15`, `hourly` y `daily` son `TimeSeries` con `resolution`, `intervalSeconds` (`900` para `minutely_15`
+  y `3600` para `hourly`; `daily` no lo incluye), `time` (epoch seconds), `values` alineados 1:1 y `units` crudas
+  de Open-Meteo.
 - Un hueco de la API se conserva como `null` y una variable no solicitada no aparece.
-- `current` es un bloque plano con `time` y solo existe si se solicita explícitamente.
+- `current` es un bloque plano con `time` y solo existe si se solicita explícitamente; sus valores faltantes son
+  `null`.
 - `currentUnits` contiene las unidades crudas de las variables current solicitadas.
+- `elevation` solo aparece si la API la devuelve.
 - `utcOffsetSeconds` es el offset de la zona resuelto por Open-Meteo al momento del request y se mantiene fijo
   en toda la respuesta, incluso si el rango cruza un cambio de horario de verano. Los selectores usan ese offset
   fijo para agrupar por día local.
@@ -368,7 +391,7 @@ fetchWeather({
 ### 2. Manejo de errores
 
 ```typescript
-import { isFetchError } from "@i-giann/open-meteo-wrapper";
+import { fetchWeather, isFetchError } from "@i-giann/open-meteo-wrapper";
 
 const result = await fetchWeather({ latitude: 0, longitude: 0 });
 
@@ -433,6 +456,8 @@ Visita la carpeta `docs/` (incluida en el paquete publicado) para ejemplos compl
 - [Referencia de selectores puros](./docs/api-reference/selectors.md)
 - [Guía de actualización](./docs/UPGRADE_GUIDE.md)
 - [Historial de cambios](./CHANGELOG.md)
+- [Paquete en npm](https://www.npmjs.com/package/@i-giann/open-meteo-wrapper)
+- [Issues en GitHub](https://github.com/IaconoG/open-meteo-wrapper-npm/issues)
 
 ## 📄 Licencia
 
@@ -440,4 +465,4 @@ MIT
 
 ## 🤝 Contribuciones
 
-¡Las contribuciones son bienvenidas! Por favor, abre un issue o pull request.
+¡Las contribuciones son bienvenidas! Por favor, abre un [issue](https://github.com/IaconoG/open-meteo-wrapper-npm/issues) o pull request. Consulta también el [paquete en npm](https://www.npmjs.com/package/@i-giann/open-meteo-wrapper).
